@@ -1,0 +1,62 @@
+name: Deploy private money tracker
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Require Google account restrictions
+        env:
+          GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          GOOGLE_ALLOWED_EMAIL: ${{ vars.VITE_GOOGLE_ALLOWED_EMAIL }}
+        run: |
+          test -n "$GOOGLE_CLIENT_ID" || (echo "Set repository variable VITE_GOOGLE_CLIENT_ID" && exit 1)
+          test -n "$GOOGLE_ALLOWED_EMAIL" || (echo "Set repository variable VITE_GOOGLE_ALLOWED_EMAIL" && exit 1)
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build site
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_GOOGLE_ALLOWED_EMAIL: ${{ vars.VITE_GOOGLE_ALLOWED_EMAIL }}
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+        run: npm run build
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
