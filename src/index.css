@@ -1,13 +1,34 @@
 :root {
-  --font-body: 'Avenir Next', 'Segoe UI', sans-serif;
-  --font-display: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-body: 'Geist', 'Segoe UI', system-ui, sans-serif;
+  --bg: #ffffff;
+  --surface: #eef1f0;
+  --line: #e4e8e6;
+  --line-strong: #dde2e0;
+  --ink: #1a1d1c;
+  --ink-2: #4f5754;
+  --muted: #6b7470;
+  --faint: #8a928f;
+  --accent: #0f3d2e;
+  --accent-hover: #164d3b;
+  --accent-soft: #e3ede8;
+  --positive: #2e7d5b;
+  --negative: #e2553a;
+  --negative-ink: #c2402a;
+  --negative-soft: #fbe9e4;
+  --bar: #d5deda;
   font-family: var(--font-body);
-  color: #263830;
-  background: #f2f4ee;
+  color: var(--ink);
+  background: var(--bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 #root {
@@ -20,11 +41,19 @@ body {
   min-height: 100vh;
 }
 
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
 button {
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
 ::selection {
-  color: #fffdf6;
-  background: #4a8069;
+  color: #ffffff;
+  background: var(--accent);
 }

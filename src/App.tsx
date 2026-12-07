@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  ArrowDown,
   ArrowDownLeft,
   ArrowUpRight,
+  Banknote,
+  Bus,
   CalendarDays,
   Check,
   ChevronDown,
-  ChevronRight,
   Cloud,
   CreditCard,
   FileText,
@@ -18,14 +20,13 @@ import {
   Pencil,
   Plus,
   Search,
-  Settings2,
   ShoppingBag,
   Sparkles,
   Trash2,
+  TrendingUp,
   Utensils,
   Wallet,
   X,
-  Zap,
   type LucideIcon,
 } from 'lucide-react'
 import { connectGoogleDrive, disconnectGoogleDrive, saveTransactionsToDrive } from './googleDrive'
@@ -72,7 +73,7 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   Gift: Sparkles,
   'Food & Drink': Utensils,
   Housing: House,
-  Transport: Zap,
+  Transport: Bus,
   Shopping: ShoppingBag,
   Health: HeartPulse,
   Bills: FileText,
@@ -83,7 +84,7 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   'Quà tặng': Sparkles,
   'Ăn uống': Utensils,
   'Nhà cửa': House,
-  'Di chuyển': Zap,
+  'Di chuyển': Bus,
   'Mua sắm': ShoppingBag,
   'Sức khỏe': HeartPulse,
   'Hóa đơn': FileText,
@@ -96,6 +97,45 @@ const LEGACY_LABELS: Record<string, string> = {
   'Sức khỏe': 'Health', 'Hóa đơn': 'Bills', 'Thu nhập': 'Income', 'Tiền mặt': 'Cash',
 }
 const toEnglish = (value: string) => LEGACY_LABELS[value] ?? value
+
+type AccountBrand = { short: string; color: string; kind: 'Bank' | 'E-wallet'; logo?: string }
+// Brand colours for the fallback badges. To use a real logo, put the file in public/logos/
+// and set `logo` to its file name, e.g. logo: 'vietcombank.svg'.
+const ACCOUNT_BRANDS: Record<string, AccountBrand> = {
+  'Vietcombank (VCB)': { short: 'VCB', color: '#00693C', kind: 'Bank' },
+  BIDV: { short: 'BIDV', color: '#006B68', kind: 'Bank' },
+  VietinBank: { short: 'VTB', color: '#0D4DA1', kind: 'Bank' },
+  Agribank: { short: 'AGR', color: '#AE1C3F', kind: 'Bank' },
+  'MB Bank': { short: 'MB', color: '#141ED2', kind: 'Bank' },
+  Techcombank: { short: 'TCB', color: '#E31837', kind: 'Bank' },
+  ACB: { short: 'ACB', color: '#1A4DA1', kind: 'Bank' },
+  VPBank: { short: 'VPB', color: '#00884A', kind: 'Bank' },
+  Sacombank: { short: 'STB', color: '#0067AC', kind: 'Bank' },
+  TPBank: { short: 'TPB', color: '#5E2D91', kind: 'Bank' },
+  HDBank: { short: 'HDB', color: '#D7141A', kind: 'Bank' },
+  VIB: { short: 'VIB', color: '#0066B3', kind: 'Bank' },
+  SHB: { short: 'SHB', color: '#E0661B', kind: 'Bank' },
+  MSB: { short: 'MSB', color: '#D21F26', kind: 'Bank' },
+  OCB: { short: 'OCB', color: '#00884A', kind: 'Bank' },
+  SeABank: { short: 'SEA', color: '#C8102E', kind: 'Bank' },
+  LPBank: { short: 'LPB', color: '#D9581E', kind: 'Bank' },
+  Eximbank: { short: 'EIB', color: '#1B4F9C', kind: 'Bank' },
+  MoMo: { short: 'momo', color: '#A50064', kind: 'E-wallet' },
+  ZaloPay: { short: 'Zalo', color: '#0068FF', kind: 'E-wallet' },
+  VNPay: { short: 'VNP', color: '#005BAA', kind: 'E-wallet' },
+  ShopeePay: { short: 'SPay', color: '#D9431F', kind: 'E-wallet' },
+}
+
+const accountLabel = (name: string) => name.replace(/\s*\([^)]*\)$/, '')
+const accountKind = (name: string) => name === 'Cash' ? 'In hand' : ACCOUNT_BRANDS[name]?.kind ?? 'Account'
+
+function AccountLogo({ name, size = 'large' }: { name: string; size?: 'large' | 'small' }) {
+  const brand = ACCOUNT_BRANDS[name]
+  const className = `account-logo ${size}`
+  if (name === 'Cash') return <span className={`${className} cash`} aria-hidden="true"><Banknote size={size === 'large' ? 18 : 13} /></span>
+  if (brand?.logo) return <img className={className} src={`${import.meta.env.BASE_URL}logos/${brand.logo}`} alt="" />
+  return <span className={className} style={{ background: brand?.color ?? '#4F5754' }} aria-hidden="true">{brand?.short ?? accountLabel(name).slice(0, 3).toUpperCase()}</span>
+}
 
 const isTransaction = (value: unknown): value is Transaction => {
   if (!value || typeof value !== 'object') return false
@@ -157,11 +197,8 @@ const readBudgetLimits = (): Record<string, number> => {
   }
 }
 
-const money = (amount: number) => new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'VND',
-  maximumFractionDigits: 0,
-}).format(amount)
+const formatNumber = (amount: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(amount)
+const money = (amount: number) => `${formatNumber(amount)} VND`
 
 const formatAmountInput = (value: string) => {
   const digits = value.replace(/\D/g, '')
@@ -263,16 +300,19 @@ function App() {
             return day >= firstDay && day <= finalDay
           })
           .reduce((sum, item) => sum + item.amount, 0)
-        return { key: `${selectedMonth}-week-${index}`, label: `${firstDay}-${finalDay}`, amount }
+        const highlight = isCurrentMonth && rangeEnd >= firstDay && rangeEnd <= finalDay
+        return { key: `${selectedMonth}-week-${index}`, label: `${firstDay}–${finalDay}`, amount, highlight }
       })
     }
 
     return Array.from({ length: 7 }, (_, index) => {
       const date = new Date(year, month - 1, rangeEnd - (6 - index), 12)
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+      const highlight = index === 6
       return {
         key,
-        label: new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(date),
+        highlight,
+        label: highlight && isCurrentMonth ? 'Today' : new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(date),
         amount: monthTransactions
           .filter((item) => item.type === 'expense' && item.date === key)
           .reduce((sum, item) => sum + item.amount, 0),
@@ -291,6 +331,7 @@ function App() {
     })
     const categories = new Set([...totalsByCategory.keys(), ...Object.keys(budgetLimits)])
     const tones = ['red', 'blue', 'green', 'yellow']
+    const maxSpent = Math.max(1, ...totalsByCategory.values())
     return [...categories]
       .map((category, index) => ({
         category,
@@ -299,10 +340,21 @@ function App() {
         tone: tones[index % tones.length],
         percent: budgetLimits[category]
           ? Math.min(100, Math.round(((totalsByCategory.get(category) ?? 0) / budgetLimits[category]) * 100))
-          : 0,
+          : Math.round(((totalsByCategory.get(category) ?? 0) / maxSpent) * 100),
       }))
       .sort((a, b) => b.spent - a.spent || a.category.localeCompare(b.category, 'en'))
   }, [budgetLimits, monthTransactions])
+
+  const accountBalances = useMemo(() => {
+    const balances = new Map<string, number>()
+    transactions.forEach((transaction) => {
+      const account = toEnglish(transaction.paymentAccount ?? 'Cash')
+      balances.set(account, (balances.get(account) ?? 0) + (transaction.type === 'income' ? transaction.amount : -transaction.amount))
+    })
+    return [...balances.entries()]
+      .map(([name, balance]) => ({ name, balance }))
+      .sort((a, b) => Number(a.name === 'Cash') - Number(b.name === 'Cash') || b.balance - a.balance)
+  }, [transactions])
 
   const filteredTransactions = useMemo(() => monthTransactions
     .filter((item) => activeFilter === 'all' || item.type === activeFilter)
@@ -433,122 +485,188 @@ function App() {
 
   if ((GOOGLE_CLIENT_ID || GOOGLE_ALLOWED_EMAIL) && !driveAccount) {
     return (
-      <main className="drive-auth-gate">
-        <section className="auth-paper">
-          <div className="auth-brand"><span className="brand-mark"><Wallet size={19} /></span><span>Money Tracker<small>PERSONAL LEDGER</small></span></div>
-          <p className="section-index">PRIVATE PERSONAL LEDGER</p>
+      <main className="auth-gate">
+        <section className="auth-card">
+          <div className="brand"><span className="brand-mark"><TrendingUp size={15} strokeWidth={2.4} /></span>Money Tracker</div>
           <h1>Sign in to open your ledger</h1>
           <p className="auth-copy">Only the approved Google account can open and sync this personal data.</p>
-          <button className="auth-connect" onClick={connectDrive} disabled={driveStatus === 'connecting' || !GOOGLE_CLIENT_ID || !GOOGLE_ALLOWED_EMAIL}><Cloud size={18} />{driveStatus === 'connecting' ? 'Connecting to Google...' : 'Continue with Google'}</button>
+          <button className="button button-primary auth-connect" onClick={connectDrive} disabled={driveStatus === 'connecting' || !GOOGLE_CLIENT_ID || !GOOGLE_ALLOWED_EMAIL}><Cloud size={17} />{driveStatus === 'connecting' ? 'Connecting to Google...' : 'Continue with Google'}</button>
           {GOOGLE_ALLOWED_EMAIL && <p className="auth-account">Allowed account: <strong>{GOOGLE_ALLOWED_EMAIL}</strong></p>}
           {(!GOOGLE_CLIENT_ID || !GOOGLE_ALLOWED_EMAIL) && <p className="auth-error" role="alert">Google Client ID or allowed email is missing. The dashboard is locked.</p>}
           {dataNotice && <p className="auth-error" role="alert">{dataNotice}</p>}
-          <div className="auth-privacy"><Wallet size={14} />Your data stays in your private Google Drive.</div>
+          <p className="auth-privacy"><Wallet size={14} />Your data stays in your private Google Drive.</p>
         </section>
       </main>
     )
   }
 
+  const hour = currentDate.getHours()
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const firstName = driveName && driveName !== 'Google Account' ? driveName.split(' ').slice(-1)[0] : ''
+  const chartTotal = weeklySpending.reduce((sum, day) => sum + day.amount, 0)
+  const activePeriods = weeklySpending.filter((day) => day.amount > 0).length
+  const syncLabel = driveAccount
+    ? driveStatus === 'syncing' ? 'Saving to Drive…' : driveStatus === 'synced' ? 'Synced to Drive' : driveStatus === 'error' ? 'Sync error' : 'Connecting to Drive'
+    : GOOGLE_CLIENT_ID && GOOGLE_ALLOWED_EMAIL ? 'Drive disconnected' : 'Saved on this device'
+
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}`}>
-        <a className="brand" href="#overview" aria-label="Money Tracker overview">
-          <span className="brand-mark"><Wallet size={19} strokeWidth={2.2} /></span>
-          <span>Money Tracker<small>PERSONAL LEDGER</small></span>
-        </a>
-        <div className="side-caption">YOUR LEDGER</div>
-        <nav className="side-nav" aria-label="Primary navigation">
-          <a className="nav-link active" href="#overview" onClick={() => setMobileNavOpen(false)}><LayoutDashboard size={17} />Overview<span className="nav-dot" /></a>
-          <a className="nav-link" href="#transactions" onClick={() => setMobileNavOpen(false)}><FileText size={17} />Transactions</a>
-          <a className="nav-link" href="#budgets" onClick={() => setMobileNavOpen(false)}><Settings2 size={17} />Budgets</a>
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="side-note"><span className="note-pin" /><p>“Care for every dollar,<br />breathe easier all month.”</p><small>SMALL NOTE · 01</small></div>
-          <div className="profile-row">
-            {drivePicture ? <img className="google-account-photo" src={drivePicture} alt="" referrerPolicy="no-referrer" /> : driveAccount ? <span className="google-account-mark" aria-hidden="true">G</span> : <div className="avatar"><Wallet size={16} /></div>}
-            <div className="profile-details" title={driveAccount ? `${driveName} · ${driveAccount}` : 'Personal account'}>
-              <strong>{driveAccount ? driveName : 'Personal'}</strong>
-              <small className={`profile-sync ${driveStatus}`}>
-                {driveAccount
-                  ? driveStatus === 'syncing' ? 'Saving to Drive…' : driveStatus === 'synced' ? 'Saved to Drive' : driveStatus === 'error' ? 'Save error · click to retry' : 'Connecting to Drive'
-                  : GOOGLE_CLIENT_ID && GOOGLE_ALLOWED_EMAIL ? 'Drive disconnected' : 'Saved on this device'}
-              </small>
-            </div>
+        <div className="sidebar-top">
+          <a className="brand" href="#overview" aria-label="Money Tracker overview"><span className="brand-mark"><TrendingUp size={15} strokeWidth={2.4} /></span>Money Tracker</a>
+          <nav className="side-nav" aria-label="Primary navigation">
+            <a className="nav-link active" href="#overview" onClick={() => setMobileNavOpen(false)}><LayoutDashboard size={16} />Overview</a>
+          </nav>
+        </div>
+        <div className="account-card">
+          {drivePicture ? <img className="avatar" src={drivePicture} alt="" referrerPolicy="no-referrer" /> : <span className="avatar avatar-initial" aria-hidden="true">{(driveName || 'P').charAt(0).toUpperCase()}</span>}
+          <div className="account-card-text" title={driveAccount ? `${driveName} · ${driveAccount}` : 'Personal account'}>
+            <strong>{driveAccount ? driveName : 'Personal'}</strong>
+            <small className={`sync-status ${driveStatus}`}><span className="sync-dot" />{syncLabel}</small>
           </div>
+          {driveAccount
+            ? <button className="icon-button" onClick={disconnectDrive} aria-label="Disconnect Google Drive" title="Disconnect Google Drive"><LogOut size={15} /></button>
+            : driveStatus === 'error' && <button className="icon-button" onClick={connectDrive} aria-label="Reconnect Google Drive" title="Reconnect Google Drive"><Cloud size={15} /></button>}
         </div>
       </aside>
+      {mobileNavOpen && <div className="sidebar-scrim" onClick={() => setMobileNavOpen(false)} />}
 
       <main className="main-area" id="overview">
-        <header className="topbar">
-          <button className="icon-button mobile-menu" onClick={() => setMobileNavOpen((open) => !open)} aria-label="Open menu"><Menu size={21} /></button>
-          <div className="breadcrumb"><span>FINANCIAL LEDGER</span><ChevronRight size={14} /><strong>Overview</strong></div>
-          <div className="top-actions"><button className="add-button" onClick={() => openModal()}><Plus size={17} />Add transaction</button></div>
+        <header className="page-header">
+          <button className="icon-button mobile-menu" onClick={() => setMobileNavOpen((open) => !open)} aria-label="Open menu"><Menu size={20} /></button>
+          <div className="page-title">
+            <span className="muted-small">{new Intl.DateTimeFormat('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(currentDate)}</span>
+            <h1>{greeting}{firstName ? `, ${firstName}` : ''}</h1>
+          </div>
+          <div className="header-actions">
+            <label className="month-picker" aria-label="Choose reporting month"><CalendarDays size={15} /><span>{monthLabel}</span><ChevronDown size={14} className="muted-icon" /><input type="month" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)} aria-label="Reporting month" /></label>
+            <button className="button button-primary" onClick={() => openModal()}><Plus size={16} strokeWidth={2.4} />Add transaction</button>
+          </div>
         </header>
 
-        <div className="page-content">
-          <section className="page-heading">
-            <div><p className="eyebrow">{new Intl.DateTimeFormat('en-US', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(currentDate).toUpperCase()}</p><h1>Good morning <span>✳</span></h1><p className="heading-subtitle">Take a quick look and make this month feel lighter.</p></div>
-            <label className="month-picker calendar-picker" aria-label="Choose reporting month"><CalendarDays size={16} /><span>{monthLabel}</span><input type="month" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)} aria-label="Reporting month" /></label>
-          </section>
+        <section className="hero" aria-label="Financial overview">
+          <div className="hero-balance">
+            <span className="eyebrow">Current balance</span>
+            <div className="balance-amount"><span className={balance < 0 ? 'negative' : ''}>{balance < 0 ? '−' : ''}{formatNumber(Math.abs(balance))}</span><small>VND</small></div>
+            <span className="hero-note"><ArrowUpRight size={14} strokeWidth={2.4} />{formatNumber(savedThisMonth)} VND saved this month · {savingsProgress}% of income</span>
+          </div>
+          <div className="hero-totals">
+            <div><span className="legend"><i className="legend-income" />Income</span><strong>{formatNumber(totals.income)} <small>VND</small></strong></div>
+            <div><span className="legend"><i className="legend-expense" />Expenses</span><strong>{formatNumber(totals.expense)} <small>VND</small></strong></div>
+          </div>
+        </section>
 
-          <section className="overview-grid" aria-label="Financial overview">
-            <article className="balance-sheet">
-              <div className="balance-top"><div><span className="label-caps light-label">CURRENT BALANCE</span><div className="balance-amount">{money(balance)}</div></div><div className="balance-stamp"><span>MONTH</span><strong>{new Intl.DateTimeFormat('en-US', { month: '2-digit' }).format(currentDate)}</strong></div></div>
-              <div className="balance-bottom"><span><span className="balance-underline" />Available balance</span><span className="balance-change"><ArrowUpRight size={14} />stable this month</span></div>
-              <div className="balance-ruled" />
-            </article>
-            <article className="summary-sheet income-sheet"><div className="summary-icon income-icon"><ArrowDownLeft size={17} /></div><div className="summary-label">TOTAL INCOME</div><div className="summary-amount">{money(totals.income)}</div><div className="summary-foot"><span className="mini-trend up"><ArrowUpRight size={13} />Income this month</span><span className="mini-mark">+</span></div></article>
-            <article className="summary-sheet expense-sheet"><div className="summary-icon expense-icon"><ArrowUpRight size={17} /></div><div className="summary-label">TOTAL EXPENSES</div><div className="summary-amount">{money(totals.expense)}</div><div className="summary-foot"><span className="mini-trend down"><ArrowDownLeft size={13} />Spending this month</span><span className="mini-mark">−</span></div></article>
-          </section>
+        <section className="section" aria-labelledby="accounts-title">
+          <div className="section-heading">
+            <div><h2 id="accounts-title">Accounts</h2><p>Remaining balance in each bank, wallet and cash</p></div>
+            <button className="link-button" onClick={() => openModal('income')}><Plus size={14} strokeWidth={2.6} />Add money</button>
+          </div>
+          {accountBalances.length ? (
+            <div className="account-grid">
+              {accountBalances.map((account) => (
+                <article className="account-tile" key={account.name}>
+                  <div className="account-tile-head"><AccountLogo name={account.name} /><div><strong>{accountLabel(account.name)}</strong><span>{accountKind(account.name)}</span></div></div>
+                  <div className={`account-amount ${account.balance < 0 ? 'negative' : ''}`}>{account.balance < 0 ? '−' : ''}{formatNumber(Math.abs(account.balance))} <small>VND</small></div>
+                </article>
+              ))}
+            </div>
+          ) : <div className="empty-state"><Wallet size={18} /><strong>No accounts yet</strong><span>Add a transaction to see each account's balance here.</span></div>}
+        </section>
 
-          <section className="insights-grid">
-            <article className="paper-panel spending-panel">
-              <div className="panel-heading"><div><p className="section-index">01 / SPENDING RHYTHM</p><h2>{chartRange === 'week' ? 'Spending in the last 7 days' : 'Spending this month'}</h2></div><label className="select-chip"><select value={chartRange} onChange={(event) => setChartRange(event.target.value as 'week' | 'month')} aria-label="Chart time range"><option value="week">7 days</option><option value="month">Full month</option></select><ChevronDown size={14} /></label></div>
-              <div className="chart-total"><strong>{money(weeklySpending.reduce((sum, day) => sum + day.amount, 0))}</strong><span>{chartRange === 'week' ? 'total for the last 7 days' : 'total for this month'}</span></div>
-              <div className="bar-chart" role="img" aria-label={chartRange === 'week' ? 'Spending chart for the last 7 days' : `Weekly spending chart for ${monthLabel}`} style={{ gridTemplateColumns: `repeat(${weeklySpending.length}, minmax(0, 1fr))` }}>
-                {weeklySpending.map((day, index) => <div className={`bar-column ${index === 6 ? 'today-column' : ''}`} key={day.key}><span className="bar-value">{day.amount > 0 ? shortMoney(day.amount) : ''}</span><div className="bar-track"><div className="bar-fill" style={{ height: `${day.amount ? Math.max(8, (day.amount / chartMax) * 100) : 3}%` }} /></div><span className="bar-day">{day.label}</span></div>)}
+        <section className="insights">
+          <article className="section chart-section" aria-labelledby="chart-title">
+            <div className="section-heading">
+              <div><h2 id="chart-title">{chartRange === 'week' ? 'Spending, last 7 days' : 'Spending this month'}</h2><p>{formatNumber(chartTotal)} VND total · {activePeriods} active {chartRange === 'week' ? 'days' : 'weeks'}</p></div>
+              <div className="segmented" role="group" aria-label="Chart time range">
+                <button className={chartRange === 'week' ? 'selected' : ''} onClick={() => setChartRange('week')}>7 days</button>
+                <button className={chartRange === 'month' ? 'selected' : ''} onClick={() => setChartRange('month')}>Month</button>
               </div>
-              <div className="chart-footnote"><span className="legend-dot" />{chartRange === 'week' ? 'Each mark is one day' : 'Each mark is one week'} <span className="chart-note">· {weeklySpending.filter((day) => day.amount > 0).length} {chartRange === 'week' ? 'days' : 'weeks'} with activity</span></div>
-            </article>
+            </div>
+            <div className="bar-chart" role="img" aria-label={chartRange === 'week' ? 'Spending chart for the last 7 days' : `Weekly spending chart for ${monthLabel}`}>
+              {weeklySpending.map((day) => (
+                <div className={`bar-column ${day.highlight ? 'highlight' : ''}`} key={day.key}>
+                  <span className="bar-value">{day.amount > 0 ? shortMoney(day.amount) : '—'}</span>
+                  <div className="bar-track"><div className={`bar-fill ${day.amount ? '' : 'empty'}`} style={{ height: day.amount ? `${Math.max(6, (day.amount / chartMax) * 100)}%` : '4px' }} /></div>
+                  <span className="bar-label">{day.label}</span>
+                </div>
+              ))}
+            </div>
+          </article>
 
-            <article className="paper-panel savings-panel">
-              <div className="panel-heading"><div><p className="section-index">02 / AFTER EXPENSES</p><h2>Remaining</h2></div><span className="goal-spark"><Sparkles size={16} /></span></div>
-              <p className="goal-copy">Income remaining after expenses this month.</p>
-              <div className="goal-amounts"><strong>{money(savedThisMonth)}</strong></div>
-              <div className="goal-track"><span style={{ width: `${savingsProgress}%` }} /></div>
-              <div className="goal-bottom"><span>{savingsProgress}% of income retained</span><span className="goal-tag"><Check size={12} />income minus expenses</span></div>
-              <div className="goal-stamp">INCOME<br />− EXPENSES</div>
-            </article>
-          </section>
-
-          <section className="lower-grid">
-            <article className="paper-panel transactions-panel" id="transactions">
-              <div className="panel-heading transaction-heading"><div><p className="section-index">03 / LEDGER ENTRIES</p><h2>{showAllTransactions ? 'All transactions' : 'Recent transactions'}</h2></div>{filteredTransactions.length > 7 && <button className="text-button" onClick={() => setShowAllTransactions((show) => !show)}>{showAllTransactions ? 'Show less' : `View more (${filteredTransactions.length - 7})`}<ChevronRight size={15} /></button>}</div>
-              <div className="transaction-tools"><div className="filter-tabs" role="tablist" aria-label="Filter transactions">{(['all', 'income', 'expense'] as const).map((filter) => <button key={filter} role="tab" aria-selected={activeFilter === filter} className={activeFilter === filter ? 'filter-tab selected' : 'filter-tab'} onClick={() => setActiveFilter(filter)}>{filter === 'all' ? 'All' : filter === 'income' ? 'Income' : 'Expenses'}</button>)}</div><label className="search-box"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search entries..." aria-label="Search transactions" /></label></div>
-              <div className="transaction-list">
-                {filteredTransactions.slice(0, showAllTransactions ? undefined : 7).map((transaction) => {
-                  const Icon = CATEGORY_ICONS[transaction.category] ?? MoreHorizontal
-                  return <div className="transaction-row" key={transaction.id}><div className={`transaction-icon ${transaction.type}`}><Icon size={17} /></div><div className="transaction-description"><strong>{transaction.note}</strong><span>{toEnglish(transaction.category)}<i />{formatDate(transaction.date)}</span>{transaction.type === 'income' && transaction.incomeSource && <span className="transaction-income-source"><Sparkles size={10} />Source: {LEGACY_TO_INCOME_SOURCE[transaction.incomeSource] ?? transaction.incomeSource}</span>}{transaction.paymentAccount && <span className="transaction-source"><Wallet size={10} />{toEnglish(transaction.paymentAccount)}</span>}</div><div className={`transaction-amount ${transaction.type}`}>{transaction.type === 'income' ? '+' : '−'}{money(transaction.amount)}</div><div className="transaction-actions"><button className="icon-button row-action" onClick={() => editTransaction(transaction)} aria-label={`Edit ${transaction.note}`} title="Edit transaction"><Pencil size={14} /></button><button className="icon-button row-action delete-action" onClick={() => deleteTransaction(transaction)} aria-label={`Delete ${transaction.note}`} title="Delete transaction"><Trash2 size={14} /></button></div></div>
+          <article className="section budget-section" id="budgets" aria-labelledby="budget-title">
+            <div className="section-heading">
+              <div><h2 id="budget-title">Budgets</h2><p>{new Intl.DateTimeFormat('en-US', { month: 'long' }).format(new Date(`${selectedMonth}-01T12:00:00`))} limits by category</p></div>
+              <button className="link-button" onClick={() => setIsBudgetModalOpen(true)}>Edit limits</button>
+            </div>
+            {budgetItems.length ? (
+              <div className="budget-list">
+                {budgetItems.map((item) => {
+                  const over = item.limit > 0 && item.spent > item.limit
+                  return (
+                    <div className="budget-row" key={item.category}>
+                      <div className="budget-topline"><span>{item.category}</span><span className="budget-numbers"><b className={over ? 'negative' : ''}>{formatNumber(item.spent)}</b>{item.limit > 0 ? ` / ${formatNumber(item.limit)}` : ''} VND</span></div>
+                      <div className="budget-track"><span className={over ? 'over' : item.limit ? '' : 'no-limit'} style={{ width: `${item.percent}%` }} /></div>
+                      {over ? <span className="budget-caption negative">Over by {money(item.spent - item.limit)}</span>
+                        : item.limit === 0 ? <span className="budget-caption">No limit set</span> : null}
+                    </div>
+                  )
                 })}
-                {filteredTransactions.length === 0 && <div className="empty-state"><span className="empty-icon"><FileText size={18} /></span><strong>No entries found</strong><span>Try changing your filters or add a new transaction.</span></div>}
               </div>
-            </article>
+            ) : <div className="empty-state"><FileText size={18} /><strong>No expenses yet</strong><span>Your first expense will appear here.</span><button className="link-button" onClick={() => openModal('expense')}><Plus size={14} strokeWidth={2.6} />Add an expense</button></div>}
+          </article>
+        </section>
 
-            <article className="paper-panel budget-panel" id="budgets">
-              <div className="panel-heading"><div><p className="section-index">04 / SPENDING BY CATEGORY</p><h2>Spending by category</h2></div><button className="text-button budget-settings-button" onClick={() => setIsBudgetModalOpen(true)}><Settings2 size={14} />Set limits</button></div>
-              <div className="budget-list">{budgetItems.length ? budgetItems.map((item) => {
-                const Icon = CATEGORY_ICONS[item.category] ?? MoreHorizontal
-                return <div className="budget-row" key={item.category}><div className="budget-topline"><div className="budget-name"><span className={`budget-icon ${item.tone}`}><Icon size={15} /></span><strong>{item.category}</strong></div><span className="budget-numbers">{money(item.spent)}{item.limit > 0 && <> <i>/</i> {money(item.limit)}</>}</span></div><div className="budget-track"><span className={item.tone} style={{ width: `${item.percent}%` }} /></div><div className="budget-caption"><span>{item.limit > 0 ? item.spent > item.limit ? `Over by ${money(item.spent - item.limit)}` : `${money(item.limit - item.spent)} remaining` : 'No limit set'}</span></div></div>
-              }) : <div className="budget-empty"><FileText size={19} /><strong>No expenses yet</strong><span>Your first expense will appear here.</span></div>}</div>
-              <div className="budget-actions"><button className="budget-link" onClick={() => setIsBudgetModalOpen(true)}><Settings2 size={15} />Set monthly limits</button><button className="budget-link" onClick={() => openModal('expense')}><Plus size={15} />Add an expense</button></div>
-            </article>
-          </section>
-          <footer className="page-footer"><span>KEEP RECORDS GENTLY, LIVE WITH EASE.</span><span>MADE FOR YOUR PERSONAL LEDGER <span className="footer-star">✳</span></span></footer>
-        </div>
+        <section className="section" id="transactions" aria-labelledby="transactions-title">
+          <div className="section-heading transactions-heading">
+            <h2 id="transactions-title">{showAllTransactions ? 'All transactions' : 'Recent transactions'}</h2>
+            <div className="transaction-tools">
+              <div className="segmented" role="tablist" aria-label="Filter transactions">
+                {(['all', 'income', 'expense'] as const).map((filter) => <button key={filter} role="tab" aria-selected={activeFilter === filter} className={activeFilter === filter ? 'selected' : ''} onClick={() => setActiveFilter(filter)}>{filter === 'all' ? 'All' : filter === 'income' ? 'Income' : 'Expenses'}</button>)}
+              </div>
+              <label className="search-box"><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search transactions" aria-label="Search transactions" /></label>
+            </div>
+          </div>
+          <div className="transaction-list">
+            {filteredTransactions.slice(0, showAllTransactions ? undefined : 7).map((transaction) => {
+              const Icon = transaction.type === 'income' ? ArrowDown : CATEGORY_ICONS[toEnglish(transaction.category)] ?? MoreHorizontal
+              const account = toEnglish(transaction.paymentAccount ?? 'Cash')
+              return (
+                <div className="transaction-row" key={transaction.id}>
+                  <div className={`transaction-icon ${transaction.type}`}><Icon size={16} /></div>
+                  <div className="transaction-main"><strong>{transaction.note}</strong><span>{transaction.type === 'income' ? getIncomeSource(transaction) : 'Expense'}</span></div>
+                  <span className="transaction-category">{toEnglish(transaction.category)}</span>
+                  <span className="transaction-account"><AccountLogo name={account} size="small" />{accountLabel(account)}</span>
+                  <span className="transaction-date">{formatDate(transaction.date)}</span>
+                  <span className={`transaction-amount ${transaction.type}`}>{transaction.type === 'income' ? '+' : '−'}{money(transaction.amount)}</span>
+                  <div className="transaction-actions">
+                    <button className="icon-button" onClick={() => editTransaction(transaction)} aria-label={`Edit ${transaction.note}`} title="Edit transaction"><Pencil size={14} /></button>
+                    <button className="icon-button danger" onClick={() => deleteTransaction(transaction)} aria-label={`Delete ${transaction.note}`} title="Delete transaction"><Trash2 size={14} /></button>
+                  </div>
+                </div>
+              )
+            })}
+            {filteredTransactions.length === 0 && <div className="empty-state"><FileText size={18} /><strong>No entries found</strong><span>Try changing your filters or add a new transaction.</span></div>}
+          </div>
+          {filteredTransactions.length > 7 && <button className="link-button show-more" onClick={() => setShowAllTransactions((show) => !show)}>{showAllTransactions ? 'Show less' : `View all (${filteredTransactions.length})`}<ChevronDown size={15} className={showAllTransactions ? 'flip' : ''} /></button>}
+        </section>
       </main>
 
-      {dataNotice && <div className="data-notice" role="status" aria-live="polite">{dataNotice}<button className="icon-button" onClick={() => setDataNotice('')} aria-label="Close notification"><X size={15} /></button></div>}
-      {isBudgetModalOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsBudgetModalOpen(false) }}><section className="transaction-modal budget-modal" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title"><header className="modal-header"><div><p className="section-index">MONTHLY SPENDING PLAN</p><h2 id="budget-modal-title">Monthly limits</h2></div><button className="icon-button" onClick={() => setIsBudgetModalOpen(false)} aria-label="Close"><X size={19} /></button></header><p className="budget-modal-copy">Leave a category blank if it does not need a limit this month.</p><form onSubmit={saveBudgetSettings}><div className="budget-editor-list">{CATEGORIES.expense.map((category) => <label className="budget-editor-row" key={category}><span>{category}</span><div className="budget-editor-input"><input name={category} type="number" min="0" step="1000" defaultValue={budgetLimits[category] ?? ''} placeholder="Not set" aria-label={`Limit for ${category}`} /><small>₫</small></div></label>)}</div><button className="submit-transaction" type="submit"><Check size={16} />Save limits</button><p className="privacy-note"><Cloud size={13} />Saved automatically on this device and Google Drive.</p></form></section></div>}
+      {dataNotice && <div className="toast" role="status" aria-live="polite">{dataNotice}<button className="icon-button" onClick={() => setDataNotice('')} aria-label="Close notification"><X size={15} /></button></div>}
+
+      {isBudgetModalOpen && (
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsBudgetModalOpen(false) }}>
+          <section className="modal" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title">
+            <header className="modal-header"><div><h2 id="budget-modal-title">Monthly limits</h2><p>Leave a category blank if it does not need a limit.</p></div><button className="icon-button" onClick={() => setIsBudgetModalOpen(false)} aria-label="Close"><X size={18} /></button></header>
+            <form onSubmit={saveBudgetSettings}>
+              <div className="budget-editor-list">
+                {CATEGORIES.expense.map((category) => <label className="budget-editor-row" key={category}><span>{category}</span><div className="input-suffix"><input name={category} type="number" min="0" step="1000" defaultValue={budgetLimits[category] ?? ''} placeholder="Not set" aria-label={`Limit for ${category}`} /><small>VND</small></div></label>)}
+              </div>
+              <button className="button button-primary button-block" type="submit"><Check size={16} />Save limits</button>
+            </form>
+          </section>
+        </div>
+      )}
+
       {isModalOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => {
           if (event.target === event.currentTarget) {
@@ -556,27 +674,24 @@ function App() {
             setEditingTransaction(null)
           }
         }}>
-          <section className="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+          <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
             <header className="modal-header">
-              <div>
-                <p className="section-index">{editingTransaction ? 'EDIT LEDGER ENTRY' : 'NEW LEDGER ENTRY'}</p>
-                <h2 id="modal-title">{editingTransaction ? 'Edit transaction' : 'Add transaction'}</h2>
-              </div>
+              <h2 id="modal-title">{editingTransaction ? 'Edit transaction' : 'Add transaction'}</h2>
               <button className="icon-button" onClick={() => {
                 setIsModalOpen(false)
                 setEditingTransaction(null)
-              }} aria-label="Close"><X size={19} /></button>
+              }} aria-label="Close"><X size={18} /></button>
             </header>
             <form key={editingTransaction?.id ?? 'new-transaction'} onSubmit={addTransaction}>
-              <div className="type-switch" role="group" aria-label="Transaction type">
-                <button type="button" className={formType === 'expense' ? 'type-option active expense-choice' : 'type-option'} onClick={() => setFormType('expense')}><ArrowUpRight size={16} />Expense</button>
-                <button type="button" className={formType === 'income' ? 'type-option active income-choice' : 'type-option'} onClick={() => setFormType('income')}><ArrowDownLeft size={16} />Income</button>
+              <div className="segmented segmented-block" role="group" aria-label="Transaction type">
+                <button type="button" className={formType === 'expense' ? 'selected' : ''} onClick={() => setFormType('expense')}><ArrowUpRight size={15} />Expense</button>
+                <button type="button" className={formType === 'income' ? 'selected' : ''} onClick={() => setFormType('income')}><ArrowDownLeft size={15} />Income</button>
               </div>
               <label className="form-field">
                 <span>Amount</span>
-                <div className="amount-input">
+                <div className="input-suffix input-amount">
                   <input name="amount" type="text" inputMode="numeric" autoComplete="off" placeholder="0" value={amountInput} onChange={(event) => setAmountInput(formatAmountInput(event.target.value))} required autoFocus aria-label="Amount" />
-                  <span>₫</span>
+                  <small>VND</small>
                 </div>
               </label>
               <div className="form-two-col">
@@ -592,19 +707,19 @@ function App() {
                 </label>
               </div>
               {formType === 'income' && (
-                <label className="form-field income-account-field">
+                <label className="form-field">
                   <span>Income source</span>
                   <select name="incomeSource" defaultValue={getIncomeSource(editingTransaction)} required>
                     {INCOME_SOURCES.map((source) => <option key={source}>{source}</option>)}
                   </select>
                 </label>
               )}
-              <label className="form-field income-account-field">
+              <label className="form-field">
                 <span>{formType === 'income' ? 'Received in' : 'Paid from'}</span>
                 <select name="paymentAccount" defaultValue={toEnglish(editingTransaction?.paymentAccount ?? 'Cash')} required>
                   <option value="Cash">Cash</option>
                   <optgroup label="Vietnamese banks">{INCOME_ACCOUNTS.banks.map((account) => <option key={account} value={account}>{account}</option>)}</optgroup>
-                  <optgroup label="Digital wallets">{INCOME_ACCOUNTS.wallets.map((account) => <option key={account} value={account}>{account}</option>)}</optgroup>
+                  <optgroup label="E-wallets">{INCOME_ACCOUNTS.wallets.map((account) => <option key={account} value={account}>{account}</option>)}</optgroup>
                 </select>
               </label>
               <label className="form-field">
@@ -612,8 +727,7 @@ function App() {
                 <input name="note" type="text" placeholder="Example: December salary" defaultValue={editingTransaction?.note} maxLength={70} />
               </label>
               {formError && <p className="form-error">{formError}</p>}
-              <button className="submit-transaction" type="submit">{editingTransaction ? <Check size={17} /> : <Plus size={17} />}{editingTransaction ? 'Save changes' : 'Save transaction'}</button>
-              <p className="privacy-note"><Wallet size={13} />Data is saved only on this device.</p>
+              <button className="button button-primary button-block" type="submit">{editingTransaction ? <Check size={16} /> : <Plus size={16} />}{editingTransaction ? 'Save changes' : 'Save transaction'}</button>
             </form>
           </section>
         </div>
