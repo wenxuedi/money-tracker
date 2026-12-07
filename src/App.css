@@ -2,6 +2,8 @@
 .app-shell {
   display: flex;
   min-height: 100vh;
+  /* Paint the sidebar colour down the full page height, not just one viewport. */
+  background: linear-gradient(90deg, var(--surface) 232px, var(--bg) 232px);
 }
 
 .sidebar {
@@ -27,6 +29,7 @@
   flex: 1;
   min-width: 0;
   max-width: 1280px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 48px;
@@ -219,6 +222,7 @@
 
 .link-button {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: 6px;
   padding: 4px 0;
@@ -243,6 +247,7 @@
 
 .segmented button {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   justify-content: center;
   gap: 6px;
@@ -325,30 +330,167 @@
   gap: 10px;
 }
 
+.header-actions .button {
+  height: 44px;
+}
+
+/* Month picker: one button that opens a custom month grid */
 .month-picker {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 14px;
+  align-items: stretch;
+  height: 44px;
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
+  border-radius: 12px;
+  background: var(--bg);
 }
 
-.month-picker:hover {
+.month-picker > button {
+  display: flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  transition: background 0.15s;
+}
+
+.month-picker > button:hover {
   background: var(--surface);
 }
 
-.month-picker input {
+.month-picker > button:focus-visible,
+.month-grid button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.month-trigger {
+  flex: 1;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 14px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.month-trigger .muted-icon {
+  transition: transform 0.15s;
+}
+
+.month-trigger .flip {
+  transform: rotate(180deg);
+}
+
+.month-panel {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: 300px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.16);
+}
+
+.month-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+}
+
+.month-panel-head strong {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.month-grid button {
+  position: relative;
+  height: 48px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.15s;
+}
+
+.month-grid button:hover {
+  background: var(--surface);
+}
+
+.month-grid button.current {
+  border-color: var(--line-strong);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.month-grid button.selected {
+  border-color: var(--accent);
+  color: #ffffff;
+  background: var(--accent);
+}
+
+.month-grid i,
+.month-panel-foot i {
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+
+.month-grid i {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  translate: -50% 0;
+}
+
+.month-grid i.has-data,
+.month-panel-foot i.has-data {
+  background: var(--accent);
+}
+
+.month-grid button.selected i.has-data {
+  background: #ffffff;
+}
+
+.month-panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.month-panel-foot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.month-panel-foot .link-button {
+  min-height: 36px;
+  padding: 0 4px;
+}
+
+.month-panel-foot .link-button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .muted-icon {
@@ -359,18 +501,34 @@
   display: none;
 }
 
+.label-short {
+  display: none;
+}
+
+.month-picker svg,
+.button svg {
+  flex-shrink: 0;
+}
+
+.month-trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ---------- Hero ---------- */
 .hero {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 32px;
+  gap: 28px 48px;
   padding-bottom: 40px;
   border-bottom: 1px solid var(--line);
 }
 
 .hero-balance {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 14px;
   min-width: 0;
@@ -386,13 +544,13 @@
 
 .balance-amount {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
   gap: 12px;
+  white-space: nowrap;
 }
 
 .balance-amount span {
-  font-size: clamp(48px, 6.4vw, 84px);
+  font-size: clamp(40px, 5.4vw, 84px);
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.045em;
@@ -401,20 +559,31 @@
 
 .balance-amount small {
   color: var(--muted);
-  font-size: 26px;
+  font-size: clamp(16px, 1.8vw, 26px);
   font-weight: 500;
 }
 
 .hero-note {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   color: var(--positive);
   font-size: 14px;
+  line-height: 20px;
+}
+
+.hero-note svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.hero-note.muted {
+  color: var(--muted);
 }
 
 .hero-totals {
   display: flex;
+  flex-shrink: 0;
   gap: 56px;
   padding-bottom: 6px;
 }
@@ -473,9 +642,10 @@
 
 .section-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px 16px;
 }
 
 .section-heading h2 {
@@ -574,16 +744,16 @@
   background: var(--accent-soft);
 }
 
-img.account-logo {
-  background: #ffffff;
-  border: 1px solid var(--line);
-}
-
 /* ---------- Chart + budgets ---------- */
 .insights {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 56px;
+}
+
+.chart-empty {
+  justify-content: center;
+  min-height: 230px;
 }
 
 .bar-chart {
@@ -661,13 +831,26 @@ img.account-logo {
 
 .budget-topline {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
   font-size: 14px;
   font-weight: 500;
 }
 
+/* Long names truncate; if name + numbers don't fit, the numbers drop to their own line. */
+.budget-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .budget-numbers {
+  flex-shrink: 0;
+  margin-left: auto;
   color: var(--muted);
   font-weight: 400;
   white-space: nowrap;
@@ -707,6 +890,11 @@ img.account-logo {
 
 .budget-caption {
   color: var(--muted);
+  font-size: 12px;
+}
+
+.inline-link {
+  padding: 0;
   font-size: 12px;
 }
 
@@ -756,13 +944,19 @@ img.account-logo {
   border-bottom: 1px solid var(--line);
 }
 
-.transaction-list .empty-state {
-  margin-bottom: 16px;
+.transaction-list:has(.empty-state) {
+  border-bottom: 0;
+}
+
+.account-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .transaction-row {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) 150px 170px 72px 170px 72px;
+  grid-template-columns: 38px minmax(0, 1fr) 140px 160px 64px 170px 68px;
   align-items: center;
   gap: 16px;
   padding: 14px 0;
@@ -837,13 +1031,17 @@ img.account-logo {
   display: flex;
   justify-content: flex-end;
   gap: 4px;
-  opacity: 0;
+  opacity: 0.45;
   transition: opacity 0.15s;
 }
 
 .transaction-row:hover .transaction-actions,
 .transaction-actions:focus-within {
   opacity: 1;
+}
+
+.inline-date {
+  display: none;
 }
 
 .show-more {
@@ -882,20 +1080,21 @@ img.account-logo {
 }
 
 /* ---------- Modals ---------- */
+/* Forms are anchored near the top: when their content grows they extend downward instead
+   of re-centering and jumping. A tall form scrolls with the backdrop. */
 .modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 50;
   display: grid;
-  place-items: center;
-  padding: 16px;
+  place-items: start center;
+  padding: max(24px, 8vh) 16px 24px;
+  overflow-y: auto;
   background: rgb(15 29 24 / 0.42);
 }
 
 .modal {
   width: min(480px, 100%);
-  max-height: calc(100vh - 32px);
-  overflow-y: auto;
   padding: 28px;
   border-radius: 18px;
   background: #ffffff;
@@ -1093,10 +1292,294 @@ img.account-logo {
   font-size: 13px;
 }
 
-/* ---------- Responsive ---------- */
-@media (max-width: 1180px) {
+/* Official app icons: square, with a hairline so white icons stay visible. */
+.account-logo.logo-frame {
+  border: 1px solid var(--line);
+  background: #ffffff;
+}
+
+.account-logo.logo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---------- Account picker (transaction form) ---------- */
+.account-picker {
+  position: relative;
+}
+
+.account-picker-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  text-align: left;
+  background: #ffffff;
+}
+
+.account-picker-trigger:focus-visible,
+.account-picker-trigger[aria-expanded='true'] {
+  border-color: var(--accent);
+  outline: 0;
+  box-shadow: 0 0 0 3px rgb(15 61 46 / 0.1);
+}
+
+.account-picker-trigger > svg {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.account-picker-trigger > svg.flip {
+  transform: rotate(180deg);
+}
+
+.account-picker-value {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.form-row {
+  display: flex;
+  flex-direction: column;
+}
+
+.account-picker-value small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* The list floats over the fields below it instead of pushing them down. */
+.account-picker-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 240px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.16);
+}
+
+.account-picker-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--faint);
+}
+
+.account-picker-search input {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  font-size: 14px;
+  background: transparent;
+}
+
+/* Fixed height, so the panel doesn't shrink while searching. */
+.account-picker-list {
+  height: min(248px, 45vh);
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.account-picker-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.account-picker-group-label {
+  padding: 10px 8px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.account-picker-group button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 14px;
+  text-align: left;
+  background: transparent;
+}
+
+.account-picker-group button span:not(.account-logo) {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-picker-group button:hover,
+.account-picker-group button:focus-visible {
+  outline: 0;
+  background: var(--surface);
+}
+
+.account-picker-group button.selected {
+  font-weight: 600;
+}
+
+.account-picker-group button > svg {
+  color: var(--accent);
+}
+
+.account-picker-empty {
+  margin: 0;
+  padding: 16px 8px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* ---------- Monthly limits: custom rows ---------- */
+.modal .budget-editor-row {
+  grid-template-columns: minmax(0, 1fr) 170px 32px;
+}
+
+.custom-limits {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.custom-limits .budget-editor-list {
+  align-self: stretch;
+}
+
+.custom-limits-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.custom-limits-heading strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.custom-limits-heading span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.custom-limit-name {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  outline: 0;
+}
+
+.custom-limit-name:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(15 61 46 / 0.1);
+}
+
+/* ---------- Form controls: one consistent look ---------- */
+/* Every single-line control in a form is 44px tall. */
+.form-field > input,
+.form-field > select,
+.account-picker-trigger {
+  min-height: 44px;
+}
+
+/* Native select: hide the browser arrow and draw the same chevron as the account picker. */
+.form-field > select {
+  padding-right: 36px;
+  appearance: none;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%236b7470' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+
+/* Native date picker icon: muted, like the other field icons. */
+.form-field > input[type='date']::-webkit-calendar-picker-indicator {
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.form-field > input[type='date']::-webkit-calendar-picker-indicator:hover {
+  opacity: 0.9;
+}
+
+/* The search box inside the account picker is part of the panel, not a separate field. */
+.form-field .account-picker-search input,
+.form-field .account-picker-search input:focus {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.account-picker-search:focus-within {
+  color: var(--ink-2);
+}
+
+/* Expense / income switch: colour the icon of the selected type. */
+.segmented button.selected.type-expense svg {
+  color: var(--negative);
+}
+
+.segmented button.selected.type-income svg {
+  color: var(--positive);
+}
+
+/* A picker in the right-hand column opens from its right edge, so it stays on screen. */
+.form-two-col > .form-field:last-child .account-picker-panel {
+  right: 0;
+  left: auto;
+}
+
+/* ========== Responsive ==========
+   1240  stack chart + budgets, drop the category column
+   1080  narrower padding, date moves under the transaction name
+   820   off-canvas sidebar, single-column page, stacked transaction rows
+   600   accounts become a compact list
+   430   short header labels, stacked totals, compact forms
+   360   tightest padding
+*/
+@media (max-width: 1240px) {
+  .insights {
+    grid-template-columns: 1fr;
+    gap: 48px;
+  }
+
   .transaction-row {
-    grid-template-columns: 38px minmax(0, 1fr) 150px 72px 150px 72px;
+    grid-template-columns: 38px minmax(0, 1fr) 160px 64px 170px 68px;
   }
 
   .transaction-category {
@@ -1104,19 +1587,29 @@ img.account-logo {
   }
 }
 
-@media (max-width: 1020px) {
-  .insights {
-    grid-template-columns: 1fr;
-    gap: 48px;
+@media (max-width: 1080px) {
+  .main-area {
+    padding: 32px 40px 64px;
   }
 
-  .hero {
-    flex-direction: column;
-    align-items: flex-start;
+  .transaction-row {
+    grid-template-columns: 38px minmax(0, 1fr) minmax(0, 150px) 160px 68px;
+  }
+
+  .transaction-date {
+    display: none;
+  }
+
+  .inline-date {
+    display: inline;
   }
 }
 
 @media (max-width: 820px) {
+  .app-shell {
+    background: var(--bg);
+  }
+
   .sidebar {
     position: fixed;
     left: 0;
@@ -1127,6 +1620,7 @@ img.account-logo {
 
   .sidebar-open {
     transform: translateX(0);
+    box-shadow: 0 0 40px rgb(0 0 0 / 0.15);
   }
 
   .sidebar-scrim {
@@ -1147,10 +1641,12 @@ img.account-logo {
 
   .page-header {
     flex-wrap: wrap;
+    gap: 16px;
   }
 
   .page-title {
     flex: 1;
+    min-width: 0;
   }
 
   .page-title h1 {
@@ -1161,12 +1657,27 @@ img.account-logo {
     width: 100%;
   }
 
-  .header-actions .month-picker {
+  .header-actions > * {
     flex: 1;
+    min-width: 0;
+  }
+
+  .month-panel {
+    left: 0;
+    right: auto;
+    width: min(300px, calc(100vw - 40px));
   }
 
   .hero {
-    padding-bottom: 32px;
+    padding-bottom: 28px;
+  }
+
+  .balance-amount span {
+    font-size: min(76px, 10.5vw);
+  }
+
+  .balance-amount small {
+    font-size: min(22px, 4.6vw);
   }
 
   .hero-totals {
@@ -1201,15 +1712,14 @@ img.account-logo {
     grid-row: span 2;
   }
 
+  .transaction-main span {
+    display: none;
+  }
+
   .transaction-account {
     grid-column: 2;
     grid-row: 2;
     font-size: 13px;
-  }
-
-  .transaction-main span,
-  .transaction-date {
-    display: none;
   }
 
   .transaction-amount {
@@ -1229,31 +1739,35 @@ img.account-logo {
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 600px) {
   .account-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
+    gap: 0;
+    border-top: 1px solid var(--line);
   }
 
   .account-tile {
-    padding: 14px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+  }
+
+  .account-tile-head {
+    flex: 1;
   }
 
   .account-amount {
+    flex-shrink: 0;
     font-size: 16px;
   }
 
-  .hero-totals {
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .form-two-col {
-    grid-template-columns: 1fr;
-  }
-
-  .budget-editor-row {
-    grid-template-columns: 1fr;
-    gap: 6px;
+  .account-amount small {
+    font-size: 12px;
   }
 
   .bar-chart {
@@ -1264,8 +1778,92 @@ img.account-logo {
     font-size: 10px;
   }
 
+  .chart-empty {
+    min-height: 160px;
+  }
+
   .modal {
     padding: 22px;
+  }
+
+  .form-two-col {
+    grid-template-columns: 1fr;
+  }
+
+  /* Income source + account stay side by side, so switching to Income adds no height. */
+  .form-two-col.keep-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .keep-cols .account-picker-value small {
+    display: none;
+  }
+}
+
+@media (max-width: 430px) {
+  .label-long {
+    display: none;
+  }
+
+  .label-short {
+    display: inline;
+  }
+
+  .header-actions .button {
+    flex: 0 0 auto;
+    padding: 10px 16px;
+  }
+
+  .hero-totals {
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+  }
+
+  .hero-totals div {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .hero-totals strong {
+    font-size: 18px;
+  }
+
+  .segmented button {
+    padding: 6px 10px;
+  }
+
+  /* Monthly limits: built-in rows lose the spacer column; custom rows put the name on its own line. */
+  .modal .budget-editor-row {
+    grid-template-columns: minmax(0, 1fr) 140px;
+    gap: 8px;
+  }
+
+  .modal .budget-editor-row > span[aria-hidden] {
+    display: none;
+  }
+
+  .custom-limits .budget-editor-row {
+    grid-template-columns: minmax(0, 1fr) 32px;
+  }
+
+  .custom-limit-name {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 360px) {
+  .main-area {
+    padding: 16px 16px 48px;
+  }
+
+  .modal-backdrop {
+    padding: 16px 8px;
+  }
+
+  .modal {
+    padding: 18px;
   }
 }
 
@@ -1273,42 +1871,4 @@ img.account-logo {
   * {
     transition: none !important;
   }
-}
-
-/* Small-screen fit fixes */
-.segmented button,
-.link-button {
-  white-space: nowrap;
-}
-
-@media (max-width: 820px) {
-  .header-actions > * {
-    flex: 1;
-    min-width: 0;
-  }
-}
-
-@media (max-width: 520px) {
-  .account-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .account-amount {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .header-actions .button {
-    padding: 10px 12px;
-  }
-}
-
-.month-picker svg,
-.button svg {
-  flex-shrink: 0;
-}
-
-.month-picker span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }

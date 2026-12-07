@@ -85,4 +85,6 @@ Vite environment variables are compiled into the public frontend bundle. Do not 
 - `src/googleDrive.ts` — Google Identity Services, Drive access, backup, and session token handling.
 - `src/App.css` — paper-ledger visual system and responsive layout.
 - `src/index.css` — global styles and design tokens.
+- `public/logos/` — official app icons of each bank and e-wallet (128 px, from the App Store listing of each app).
+
 - `.github/workflows/deploy-pages.yml` — GitHub Pages build and deployment workflow.

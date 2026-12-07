@@ -8,6 +8,8 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Cloud,
   CreditCard,
   FileText,
@@ -99,31 +101,31 @@ const LEGACY_LABELS: Record<string, string> = {
 const toEnglish = (value: string) => LEGACY_LABELS[value] ?? value
 
 type AccountBrand = { short: string; color: string; kind: 'Bank' | 'E-wallet'; logo?: string }
-// Brand colours for the fallback badges. To use a real logo, put the file in public/logos/
-// and set `logo` to its file name, e.g. logo: 'vietcombank.svg'.
+// Icons are the official App Store app icons of each bank / e-wallet, stored in public/logos/.
+// A brand without a logo file falls back to a colored badge.
 const ACCOUNT_BRANDS: Record<string, AccountBrand> = {
-  'Vietcombank (VCB)': { short: 'VCB', color: '#00693C', kind: 'Bank' },
-  BIDV: { short: 'BIDV', color: '#006B68', kind: 'Bank' },
-  VietinBank: { short: 'VTB', color: '#0D4DA1', kind: 'Bank' },
-  Agribank: { short: 'AGR', color: '#AE1C3F', kind: 'Bank' },
-  'MB Bank': { short: 'MB', color: '#141ED2', kind: 'Bank' },
-  Techcombank: { short: 'TCB', color: '#E31837', kind: 'Bank' },
-  ACB: { short: 'ACB', color: '#1A4DA1', kind: 'Bank' },
-  VPBank: { short: 'VPB', color: '#00884A', kind: 'Bank' },
-  Sacombank: { short: 'STB', color: '#0067AC', kind: 'Bank' },
-  TPBank: { short: 'TPB', color: '#5E2D91', kind: 'Bank' },
-  HDBank: { short: 'HDB', color: '#D7141A', kind: 'Bank' },
-  VIB: { short: 'VIB', color: '#0066B3', kind: 'Bank' },
-  SHB: { short: 'SHB', color: '#E0661B', kind: 'Bank' },
-  MSB: { short: 'MSB', color: '#D21F26', kind: 'Bank' },
-  OCB: { short: 'OCB', color: '#00884A', kind: 'Bank' },
-  SeABank: { short: 'SEA', color: '#C8102E', kind: 'Bank' },
-  LPBank: { short: 'LPB', color: '#D9581E', kind: 'Bank' },
-  Eximbank: { short: 'EIB', color: '#1B4F9C', kind: 'Bank' },
-  MoMo: { short: 'momo', color: '#A50064', kind: 'E-wallet' },
-  ZaloPay: { short: 'Zalo', color: '#0068FF', kind: 'E-wallet' },
-  VNPay: { short: 'VNP', color: '#005BAA', kind: 'E-wallet' },
-  ShopeePay: { short: 'SPay', color: '#D9431F', kind: 'E-wallet' },
+  'Vietcombank (VCB)': { short: 'VCB', color: '#00693C', kind: 'Bank', logo: 'vcb.png' },
+  BIDV: { short: 'BIDV', color: '#006B68', kind: 'Bank', logo: 'bidv.png' },
+  VietinBank: { short: 'VTB', color: '#0D4DA1', kind: 'Bank', logo: 'icb.png' },
+  Agribank: { short: 'AGR', color: '#AE1C3F', kind: 'Bank', logo: 'vba.png' },
+  'MB Bank': { short: 'MB', color: '#141ED2', kind: 'Bank', logo: 'mb.png' },
+  Techcombank: { short: 'TCB', color: '#E31837', kind: 'Bank', logo: 'tcb.png' },
+  ACB: { short: 'ACB', color: '#1A4DA1', kind: 'Bank', logo: 'acb.png' },
+  VPBank: { short: 'VPB', color: '#00884A', kind: 'Bank', logo: 'vpb.png' },
+  Sacombank: { short: 'STB', color: '#0067AC', kind: 'Bank', logo: 'sacombank.png' },
+  TPBank: { short: 'TPB', color: '#5E2D91', kind: 'Bank', logo: 'tpb.png' },
+  HDBank: { short: 'HDB', color: '#D7141A', kind: 'Bank', logo: 'hdb.png' },
+  VIB: { short: 'VIB', color: '#0066B3', kind: 'Bank', logo: 'vib.png' },
+  SHB: { short: 'SHB', color: '#E0661B', kind: 'Bank', logo: 'shb.png' },
+  MSB: { short: 'MSB', color: '#D21F26', kind: 'Bank', logo: 'msb.png' },
+  OCB: { short: 'OCB', color: '#00884A', kind: 'Bank', logo: 'ocb.png' },
+  SeABank: { short: 'SEA', color: '#C8102E', kind: 'Bank', logo: 'seab.png' },
+  LPBank: { short: 'LPB', color: '#D9581E', kind: 'Bank', logo: 'lpbank.png' },
+  Eximbank: { short: 'EIB', color: '#1B4F9C', kind: 'Bank', logo: 'eib.png' },
+  MoMo: { short: 'momo', color: '#A50064', kind: 'E-wallet', logo: 'momo.png' },
+  ZaloPay: { short: 'Zalo', color: '#0068FF', kind: 'E-wallet', logo: 'zalopay.png' },
+  VNPay: { short: 'VNP', color: '#005BAA', kind: 'E-wallet', logo: 'vnpay.png' },
+  ShopeePay: { short: 'SPay', color: '#D9431F', kind: 'E-wallet', logo: 'shopeepay.png' },
 }
 
 const accountLabel = (name: string) => name.replace(/\s*\([^)]*\)$/, '')
@@ -133,8 +135,160 @@ function AccountLogo({ name, size = 'large' }: { name: string; size?: 'large' | 
   const brand = ACCOUNT_BRANDS[name]
   const className = `account-logo ${size}`
   if (name === 'Cash') return <span className={`${className} cash`} aria-hidden="true"><Banknote size={size === 'large' ? 18 : 13} /></span>
-  if (brand?.logo) return <img className={className} src={`${import.meta.env.BASE_URL}logos/${brand.logo}`} alt="" />
+  if (brand?.logo) return <span className={`${className} logo-frame`}><img src={`${import.meta.env.BASE_URL}logos/${brand.logo}`} alt={`${accountLabel(name)} logo`} /></span>
   return <span className={className} style={{ background: brand?.color ?? '#4F5754' }} aria-hidden="true">{brand?.short ?? accountLabel(name).slice(0, 3).toUpperCase()}</span>
+}
+
+const ACCOUNT_GROUPS: { label: string; accounts: readonly string[] }[] = [
+  { label: 'Cash', accounts: ['Cash'] },
+  { label: 'Banks', accounts: INCOME_ACCOUNTS.banks },
+  { label: 'E-wallets', accounts: INCOME_ACCOUNTS.wallets },
+]
+
+function AccountPicker({ name, defaultValue, labelId }: { name: string; defaultValue: string; labelId: string }) {
+  const [value, setValue] = useState(defaultValue)
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const rootRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    searchRef.current?.focus()
+    const close = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+
+  const term = search.trim().toLocaleLowerCase('en-US')
+  const groups = ACCOUNT_GROUPS
+    .map((group) => ({ ...group, accounts: group.accounts.filter((account) => account.toLocaleLowerCase('en-US').includes(term)) }))
+    .filter((group) => group.accounts.length)
+
+  const choose = (account: string) => {
+    setValue(account)
+    setOpen(false)
+    setSearch('')
+  }
+
+  return (
+    <div
+      className="account-picker"
+      ref={rootRef}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && open) {
+          event.stopPropagation()
+          setOpen(false)
+        }
+      }}
+    >
+      <input type="hidden" name={name} value={value} />
+      <button type="button" className="account-picker-trigger" aria-haspopup="listbox" aria-expanded={open} aria-labelledby={labelId} onClick={() => setOpen((isOpen) => !isOpen)}>
+        <AccountLogo name={value} size="small" />
+        <span className="account-picker-value">{accountLabel(value)}<small>{accountKind(value)}</small></span>
+        <ChevronDown size={15} className={open ? 'flip' : ''} />
+      </button>
+      {open && (
+        <div className="account-picker-panel">
+          <label className="account-picker-search"><Search size={14} /><input ref={searchRef} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search bank or wallet" aria-label="Search bank or wallet" /></label>
+          <div className="account-picker-list" role="listbox" aria-labelledby={labelId}>
+            {groups.map((group) => (
+              <div className="account-picker-group" key={group.label}>
+                {group.label !== 'Cash' && <span className="account-picker-group-label">{group.label}</span>}
+                {group.accounts.map((account) => (
+                  <button type="button" role="option" aria-selected={account === value} className={account === value ? 'selected' : ''} key={account} onClick={() => choose(account)}>
+                    <AccountLogo name={account} size="small" />
+                    <span>{account}</span>
+                    {account === value && <Check size={15} />}
+                  </button>
+                ))}
+              </div>
+            ))}
+            {groups.length === 0 && <p className="account-picker-empty">No bank or wallet matches “{search}”.</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const localMonth = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+
+function MonthPicker({ value, onChange, currentMonth, monthsWithData, longLabel, shortLabel }: {
+  value: string
+  onChange: (month: string) => void
+  currentMonth: string
+  monthsWithData: Set<string>
+  longLabel: string
+  shortLabel: string
+}) {
+  const [open, setOpen] = useState(false)
+  const [viewYear, setViewYear] = useState(() => Number(value.slice(0, 4)))
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const close = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+
+  const toggle = () => {
+    if (!open) setViewYear(Number(value.slice(0, 4)))
+    setOpen((isOpen) => !isOpen)
+  }
+
+  const choose = (month: string) => {
+    onChange(month)
+    setOpen(false)
+  }
+
+  return (
+    <div className="month-picker" ref={rootRef}>
+      <button type="button" className="month-trigger" onClick={toggle} aria-haspopup="dialog" aria-expanded={open} aria-label={`Reporting month: ${longLabel}. Choose month`}>
+        <CalendarDays size={15} />
+        <span className="label-long">{longLabel}</span><span className="label-short">{shortLabel}</span>
+        <ChevronDown size={14} className={`muted-icon${open ? ' flip' : ''}`} />
+      </button>
+      {open && (
+        <div className="month-panel" role="dialog" aria-label="Choose reporting month">
+          <div className="month-panel-head">
+            <button type="button" className="icon-button" onClick={() => setViewYear((year) => year - 1)} aria-label="Previous year"><ChevronLeft size={18} /></button>
+            <strong>{viewYear}</strong>
+            <button type="button" className="icon-button" onClick={() => setViewYear((year) => year + 1)} aria-label="Next year"><ChevronRight size={18} /></button>
+          </div>
+          <div className="month-grid">
+            {MONTH_NAMES.map((name, index) => {
+              const month = `${viewYear}-${String(index + 1).padStart(2, '0')}`
+              const classes = [month === value && 'selected', month === currentMonth && 'current'].filter(Boolean).join(' ')
+              return (
+                <button type="button" key={month} className={classes} aria-pressed={month === value} onClick={() => choose(month)}>
+                  {name}
+                  <i className={monthsWithData.has(month) ? 'has-data' : ''} aria-hidden="true" />
+                </button>
+              )
+            })}
+          </div>
+          <div className="month-panel-foot">
+            <span><i className="has-data" aria-hidden="true" />Has entries</span>
+            <button type="button" className="link-button" onClick={() => choose(currentMonth)} disabled={value === currentMonth}>This month</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
 }
 
 const isTransaction = (value: unknown): value is Transaction => {
@@ -164,12 +318,20 @@ const getIncomeSource = (transaction: Transaction | null) => {
   return 'Salary'
 }
 
-const getEditorCategory = (transaction: Transaction | null, type: TransactionType) => {
-  if (!transaction) return CATEGORIES[type][0]
+const getEditorCategory = (transaction: Transaction | null, type: TransactionType, options: string[] = CATEGORIES[type]) => {
+  if (!transaction) return options[0]
   if (transaction.type === 'income' && LEGACY_INCOME_SOURCES.includes(transaction.category) && transaction.category !== 'Khác') {
     return 'Income'
   }
-  return CATEGORIES[type].includes(transaction.category) ? transaction.category : CATEGORIES[type][0]
+  const category = toEnglish(transaction.category)
+  return options.includes(category) ? category : options[0]
+}
+
+// Older entries had their note auto-filled with a Vietnamese category or source ("Khác", "Ăn uống"),
+// so show it in English, and don't repeat the title underneath it.
+const transactionSubtitle = (transaction: Transaction) => {
+  const detail = transaction.type === 'income' ? getIncomeSource(transaction) : 'Expense'
+  return detail === toEnglish(transaction.note) ? (transaction.type === 'income' ? 'Income' : 'Expense') : detail
 }
 
 const readTransactions = (): Transaction[] => {
@@ -205,6 +367,83 @@ const formatAmountInput = (value: string) => {
   return digits ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Number(digits)) : ''
 }
 
+// Built-in categories that can carry a monthly limit. "Other" is left out: users add
+// their own named limits instead, and each one becomes an expense category.
+const BUDGET_CATEGORIES = CATEGORIES.expense.filter((category) => category !== 'Other')
+const parseAmount = (value: FormDataEntryValue | string | null) => Number(String(value ?? '').replace(/\D/g, ''))
+
+type CustomLimitRow = { id: string; name: string; limit: string; isNew?: boolean }
+
+function BudgetLimitsModal({ limits, onSave, onClose }: { limits: Record<string, number>; onSave: (limits: Record<string, number>) => void; onClose: () => void }) {
+  const [customRows, setCustomRows] = useState<CustomLimitRow[]>(() => Object.entries(limits)
+    .filter(([category]) => !BUDGET_CATEGORIES.includes(category))
+    .map(([name, limit]) => ({ id: crypto.randomUUID(), name, limit: formatAmountInput(String(limit)) })))
+  const [error, setError] = useState('')
+
+  const updateRow = (id: string, patch: Partial<CustomLimitRow>) => {
+    setCustomRows((rows) => rows.map((row) => row.id === id ? { ...row, ...patch } : row))
+    setError('')
+  }
+
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    const next: Record<string, number> = {}
+    BUDGET_CATEGORIES.forEach((category) => {
+      const limit = parseAmount(formData.get(category))
+      if (limit > 0) next[category] = limit
+    })
+    const taken = new Set(BUDGET_CATEGORIES.map((category) => category.toLocaleLowerCase('en-US')))
+    for (const row of customRows) {
+      const name = row.name.trim().replace(/\s+/g, ' ')
+      const limit = parseAmount(row.limit)
+      if (!name && !limit) continue
+      if (!name) return setError('Give each custom limit a name.')
+      if (!limit) return setError(`Enter an amount for “${name}”.`)
+      if (taken.has(name.toLocaleLowerCase('en-US'))) return setError(`“${name}” is already in the list.`)
+      taken.add(name.toLocaleLowerCase('en-US'))
+      next[name] = limit
+    }
+    onSave(next)
+  }
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="modal" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title">
+        <header className="modal-header"><div><h2 id="budget-modal-title">Monthly limits</h2><p>Leave a category blank if it does not need a limit.</p></div><button className="icon-button" onClick={onClose} aria-label="Close"><X size={18} /></button></header>
+        <form onSubmit={submit}>
+          <div className="budget-editor-list">
+            {BUDGET_CATEGORIES.map((category) => (
+              <label className="budget-editor-row" key={category}>
+                <span>{category}</span>
+                <div className="input-suffix"><input name={category} type="text" inputMode="numeric" autoComplete="off" defaultValue={limits[category] ? formatAmountInput(String(limits[category])) : ''} onChange={(event) => { event.currentTarget.value = formatAmountInput(event.currentTarget.value) }} placeholder="Not set" aria-label={`Limit for ${category}`} /><small>VND</small></div>
+                <span aria-hidden="true" />
+              </label>
+            ))}
+          </div>
+          <div className="custom-limits">
+            <div className="custom-limits-heading"><strong>Custom limits</strong><span>Each one also becomes an expense category.</span></div>
+            {customRows.length > 0 && (
+              <div className="budget-editor-list">
+                {customRows.map((row) => (
+                  <div className="budget-editor-row" key={row.id}>
+                    <input className="custom-limit-name" value={row.name} onChange={(event) => updateRow(row.id, { name: event.target.value })} placeholder="e.g. Coffee, Travel" maxLength={30} autoFocus={row.isNew} aria-label="Custom limit name" />
+                    <div className="input-suffix"><input type="text" inputMode="numeric" autoComplete="off" value={row.limit} onChange={(event) => updateRow(row.id, { limit: formatAmountInput(event.target.value) })} placeholder="Amount" aria-label={`Limit for ${row.name || 'custom category'}`} /><small>VND</small></div>
+                    <button type="button" className="icon-button danger" onClick={() => setCustomRows((rows) => rows.filter((item) => item.id !== row.id))} aria-label={`Remove ${row.name || 'custom limit'}`} title="Remove"><Trash2 size={14} /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <button type="button" className="link-button" onClick={() => setCustomRows((rows) => [...rows, { id: crypto.randomUUID(), name: '', limit: '', isNew: true }])}><Plus size={14} strokeWidth={2.6} />Add a custom limit</button>
+          </div>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <button className="button button-primary button-block" type="submit"><Check size={16} />Save limits</button>
+        </form>
+      </section>
+    </div>
+  )
+}
+
 const shortMoney = (amount: number) => {
   if (amount >= 1_000_000) return `${(amount / 1_000_000).toLocaleString('en-US', { maximumFractionDigits: 1 })}m`
   return `${Math.round(amount / 1_000)}k`
@@ -234,7 +473,7 @@ function App() {
   const [amountInput, setAmountInput] = useState('')
   const autoConnectAttempted = useRef(false)
   const [currentDate] = useState(() => new Date())
-  const [selectedMonth, setSelectedMonth] = useState(() => currentDate.toISOString().slice(0, 7))
+  const [selectedMonth, setSelectedMonth] = useState(() => localMonth(currentDate))
   const [chartRange, setChartRange] = useState<'week' | 'month'>('week')
   const [showAllTransactions, setShowAllTransactions] = useState(false)
   const today = currentDate.toISOString().slice(0, 10)
@@ -268,6 +507,8 @@ function App() {
     }
   }, [budgetLimits, driveAccount, transactions])
 
+  const monthsWithData = useMemo(() => new Set(transactions.map((item) => item.date.slice(0, 7))), [transactions])
+
   const monthTransactions = useMemo(() => {
     return transactions.filter((item) => item.date.startsWith(selectedMonth))
   }, [transactions, selectedMonth])
@@ -286,7 +527,7 @@ function App() {
   const weeklySpending = useMemo(() => {
     const [year, month] = selectedMonth.split('-').map(Number)
     const lastDay = new Date(year, month, 0).getDate()
-    const isCurrentMonth = selectedMonth === currentDate.toISOString().slice(0, 7)
+    const isCurrentMonth = selectedMonth === localMonth(currentDate)
     const rangeEnd = isCurrentMonth ? currentDate.getDate() : lastDay
 
     if (chartRange === 'month') {
@@ -345,6 +586,12 @@ function App() {
       .sort((a, b) => b.spent - a.spent || a.category.localeCompare(b.category, 'en'))
   }, [budgetLimits, monthTransactions])
 
+  const expenseCategories = useMemo(() => {
+    const custom = Object.keys(budgetLimits).filter((category) => !CATEGORIES.expense.includes(category))
+    return [...BUDGET_CATEGORIES, ...custom, 'Other']
+  }, [budgetLimits])
+  const formCategories = formType === 'expense' ? expenseCategories : CATEGORIES.income
+
   const accountBalances = useMemo(() => {
     const balances = new Map<string, number>()
     transactions.forEach((transaction) => {
@@ -362,6 +609,7 @@ function App() {
     .sort((a, b) => b.date.localeCompare(a.date)), [monthTransactions, activeFilter, query])
 
   const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date(`${selectedMonth}-01T12:00:00`))
+  const monthShortLabel = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' }).format(new Date(`${selectedMonth}-01T12:00:00`))
 
   const addTransaction = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -470,14 +718,7 @@ function App() {
     setDataNotice('Google Drive disconnected. Data remains on this device and in Drive.')
   }
 
-  const saveBudgetSettings = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    const nextLimits: Record<string, number> = {}
-    CATEGORIES.expense.forEach((category) => {
-      const limit = Number(formData.get(category))
-      if (Number.isFinite(limit) && limit > 0) nextLimits[category] = limit
-    })
+  const saveBudgetSettings = (nextLimits: Record<string, number>) => {
     setBudgetLimits(nextLimits)
     setIsBudgetModalOpen(false)
     setDataNotice('Budget limits saved.')
@@ -506,7 +747,7 @@ function App() {
   const chartTotal = weeklySpending.reduce((sum, day) => sum + day.amount, 0)
   const activePeriods = weeklySpending.filter((day) => day.amount > 0).length
   const syncLabel = driveAccount
-    ? driveStatus === 'syncing' ? 'Saving to Drive…' : driveStatus === 'synced' ? 'Synced to Drive' : driveStatus === 'error' ? 'Sync error' : 'Connecting to Drive'
+    ? driveStatus === 'syncing' ? 'Saving…' : driveStatus === 'synced' ? 'Synced' : driveStatus === 'error' ? 'Sync error' : 'Connecting…'
     : GOOGLE_CLIENT_ID && GOOGLE_ALLOWED_EMAIL ? 'Drive disconnected' : 'Saved on this device'
 
   return (
@@ -539,8 +780,8 @@ function App() {
             <h1>{greeting}{firstName ? `, ${firstName}` : ''}</h1>
           </div>
           <div className="header-actions">
-            <label className="month-picker" aria-label="Choose reporting month"><CalendarDays size={15} /><span>{monthLabel}</span><ChevronDown size={14} className="muted-icon" /><input type="month" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)} aria-label="Reporting month" /></label>
-            <button className="button button-primary" onClick={() => openModal()}><Plus size={16} strokeWidth={2.4} />Add transaction</button>
+            <MonthPicker value={selectedMonth} onChange={setSelectedMonth} currentMonth={localMonth(currentDate)} monthsWithData={monthsWithData} longLabel={monthLabel} shortLabel={monthShortLabel} />
+            <button className="button button-primary" onClick={() => openModal()}><Plus size={16} strokeWidth={2.4} /><span className="label-long">Add transaction</span><span className="label-short">Add</span></button>
           </div>
         </header>
 
@@ -548,7 +789,9 @@ function App() {
           <div className="hero-balance">
             <span className="eyebrow">Current balance</span>
             <div className="balance-amount"><span className={balance < 0 ? 'negative' : ''}>{balance < 0 ? '−' : ''}{formatNumber(Math.abs(balance))}</span><small>VND</small></div>
-            <span className="hero-note"><ArrowUpRight size={14} strokeWidth={2.4} />{formatNumber(savedThisMonth)} VND saved this month · {savingsProgress}% of income</span>
+            {totals.income > 0
+              ? <span className="hero-note"><ArrowUpRight size={14} strokeWidth={2.4} />{formatNumber(savedThisMonth)} VND saved this month · {savingsProgress}% of income</span>
+              : <span className="hero-note muted">No income recorded for {monthLabel} yet</span>}
           </div>
           <div className="hero-totals">
             <div><span className="legend"><i className="legend-income" />Income</span><strong>{formatNumber(totals.income)} <small>VND</small></strong></div>
@@ -576,13 +819,13 @@ function App() {
         <section className="insights">
           <article className="section chart-section" aria-labelledby="chart-title">
             <div className="section-heading">
-              <div><h2 id="chart-title">{chartRange === 'week' ? 'Spending, last 7 days' : 'Spending this month'}</h2><p>{formatNumber(chartTotal)} VND total · {activePeriods} active {chartRange === 'week' ? 'days' : 'weeks'}</p></div>
+              <div><h2 id="chart-title">{chartRange === 'week' ? 'Spending, last 7 days' : 'Spending this month'}</h2><p>{formatNumber(chartTotal)} VND total · {activePeriods} active {chartRange === 'week' ? (activePeriods === 1 ? 'day' : 'days') : (activePeriods === 1 ? 'week' : 'weeks')}</p></div>
               <div className="segmented" role="group" aria-label="Chart time range">
                 <button className={chartRange === 'week' ? 'selected' : ''} onClick={() => setChartRange('week')}>7 days</button>
                 <button className={chartRange === 'month' ? 'selected' : ''} onClick={() => setChartRange('month')}>Month</button>
               </div>
             </div>
-            <div className="bar-chart" role="img" aria-label={chartRange === 'week' ? 'Spending chart for the last 7 days' : `Weekly spending chart for ${monthLabel}`}>
+            {chartTotal === 0 ? <div className="empty-state chart-empty"><FileText size={18} /><strong>No spending in this period</strong><span>Expenses you add will show up here.</span></div> : <div className="bar-chart" role="img" aria-label={chartRange === 'week' ? 'Spending chart for the last 7 days' : `Weekly spending chart for ${monthLabel}`}>
               {weeklySpending.map((day) => (
                 <div className={`bar-column ${day.highlight ? 'highlight' : ''}`} key={day.key}>
                   <span className="bar-value">{day.amount > 0 ? shortMoney(day.amount) : '—'}</span>
@@ -590,7 +833,7 @@ function App() {
                   <span className="bar-label">{day.label}</span>
                 </div>
               ))}
-            </div>
+            </div>}
           </article>
 
           <article className="section budget-section" id="budgets" aria-labelledby="budget-title">
@@ -604,10 +847,10 @@ function App() {
                   const over = item.limit > 0 && item.spent > item.limit
                   return (
                     <div className="budget-row" key={item.category}>
-                      <div className="budget-topline"><span>{item.category}</span><span className="budget-numbers"><b className={over ? 'negative' : ''}>{formatNumber(item.spent)}</b>{item.limit > 0 ? ` / ${formatNumber(item.limit)}` : ''} VND</span></div>
-                      <div className="budget-track"><span className={over ? 'over' : item.limit ? '' : 'no-limit'} style={{ width: `${item.percent}%` }} /></div>
+                      <div className="budget-topline"><span className="budget-name" title={item.category}>{item.category}</span><span className="budget-numbers"><b className={over ? 'negative' : ''}>{formatNumber(item.spent)}</b>{item.limit > 0 ? ` / ${formatNumber(item.limit)}` : ''} VND</span></div>
+                      {item.limit > 0 && <div className="budget-track"><span className={over ? 'over' : ''} style={{ width: `${item.percent}%` }} /></div>}
                       {over ? <span className="budget-caption negative">Over by {money(item.spent - item.limit)}</span>
-                        : item.limit === 0 ? <span className="budget-caption">No limit set</span> : null}
+                        : item.limit === 0 ? <span className="budget-caption">No limit set · <button className="link-button inline-link" onClick={() => setIsBudgetModalOpen(true)}>Set a limit</button></span> : null}
                     </div>
                   )
                 })}
@@ -633,9 +876,9 @@ function App() {
               return (
                 <div className="transaction-row" key={transaction.id}>
                   <div className={`transaction-icon ${transaction.type}`}><Icon size={16} /></div>
-                  <div className="transaction-main"><strong>{transaction.note}</strong><span>{transaction.type === 'income' ? getIncomeSource(transaction) : 'Expense'}</span></div>
+                  <div className="transaction-main"><strong>{toEnglish(transaction.note)}</strong><span>{transactionSubtitle(transaction)}<span className="inline-date"> · {formatDate(transaction.date)}</span></span></div>
                   <span className="transaction-category">{toEnglish(transaction.category)}</span>
-                  <span className="transaction-account"><AccountLogo name={account} size="small" />{accountLabel(account)}</span>
+                  <span className="transaction-account"><AccountLogo name={account} size="small" /><span className="account-text">{accountLabel(account)}</span></span>
                   <span className="transaction-date">{formatDate(transaction.date)}</span>
                   <span className={`transaction-amount ${transaction.type}`}>{transaction.type === 'income' ? '+' : '−'}{money(transaction.amount)}</span>
                   <div className="transaction-actions">
@@ -645,7 +888,7 @@ function App() {
                 </div>
               )
             })}
-            {filteredTransactions.length === 0 && <div className="empty-state"><FileText size={18} /><strong>No entries found</strong><span>Try changing your filters or add a new transaction.</span></div>}
+            {filteredTransactions.length === 0 && <div className="empty-state"><FileText size={18} />{transactions.length ? <><strong>No entries found</strong><span>Try changing your filters or search.</span></> : <><strong>No transactions yet</strong><span>Add your first income or expense to get started.</span></>}</div>}
           </div>
           {filteredTransactions.length > 7 && <button className="link-button show-more" onClick={() => setShowAllTransactions((show) => !show)}>{showAllTransactions ? 'Show less' : `View all (${filteredTransactions.length})`}<ChevronDown size={15} className={showAllTransactions ? 'flip' : ''} /></button>}
         </section>
@@ -653,19 +896,7 @@ function App() {
 
       {dataNotice && <div className="toast" role="status" aria-live="polite">{dataNotice}<button className="icon-button" onClick={() => setDataNotice('')} aria-label="Close notification"><X size={15} /></button></div>}
 
-      {isBudgetModalOpen && (
-        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsBudgetModalOpen(false) }}>
-          <section className="modal" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title">
-            <header className="modal-header"><div><h2 id="budget-modal-title">Monthly limits</h2><p>Leave a category blank if it does not need a limit.</p></div><button className="icon-button" onClick={() => setIsBudgetModalOpen(false)} aria-label="Close"><X size={18} /></button></header>
-            <form onSubmit={saveBudgetSettings}>
-              <div className="budget-editor-list">
-                {CATEGORIES.expense.map((category) => <label className="budget-editor-row" key={category}><span>{category}</span><div className="input-suffix"><input name={category} type="number" min="0" step="1000" defaultValue={budgetLimits[category] ?? ''} placeholder="Not set" aria-label={`Limit for ${category}`} /><small>VND</small></div></label>)}
-              </div>
-              <button className="button button-primary button-block" type="submit"><Check size={16} />Save limits</button>
-            </form>
-          </section>
-        </div>
-      )}
+      {isBudgetModalOpen && <BudgetLimitsModal limits={budgetLimits} onSave={saveBudgetSettings} onClose={() => setIsBudgetModalOpen(false)} />}
 
       {isModalOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => {
@@ -684,8 +915,8 @@ function App() {
             </header>
             <form key={editingTransaction?.id ?? 'new-transaction'} onSubmit={addTransaction}>
               <div className="segmented segmented-block" role="group" aria-label="Transaction type">
-                <button type="button" className={formType === 'expense' ? 'selected' : ''} onClick={() => setFormType('expense')}><ArrowUpRight size={15} />Expense</button>
-                <button type="button" className={formType === 'income' ? 'selected' : ''} onClick={() => setFormType('income')}><ArrowDownLeft size={15} />Income</button>
+                <button type="button" className={formType === 'expense' ? 'selected type-expense' : 'type-expense'} onClick={() => setFormType('expense')}><ArrowUpRight size={15} />Expense</button>
+                <button type="button" className={formType === 'income' ? 'selected type-income' : 'type-income'} onClick={() => setFormType('income')}><ArrowDownLeft size={15} />Income</button>
               </div>
               <label className="form-field">
                 <span>Amount</span>
@@ -697,8 +928,8 @@ function App() {
               <div className="form-two-col">
                 <label className="form-field">
                   <span>Category</span>
-                  <select name="category" key={formType} defaultValue={getEditorCategory(editingTransaction, formType)}>
-                    {CATEGORIES[formType].map((category) => <option key={category}>{category}</option>)}
+                  <select name="category" key={formType} defaultValue={getEditorCategory(editingTransaction, formType, formCategories)}>
+                    {formCategories.map((category) => <option key={category}>{category}</option>)}
                   </select>
                 </label>
                 <label className="form-field">
@@ -706,25 +937,24 @@ function App() {
                   <input name="date" type="date" defaultValue={editingTransaction?.date ?? today} required />
                 </label>
               </div>
-              {formType === 'income' && (
-                <label className="form-field">
-                  <span>Income source</span>
-                  <select name="incomeSource" defaultValue={getIncomeSource(editingTransaction)} required>
-                    {INCOME_SOURCES.map((source) => <option key={source}>{source}</option>)}
-                  </select>
-                </label>
-              )}
-              <label className="form-field">
-                <span>{formType === 'income' ? 'Received in' : 'Paid from'}</span>
-                <select name="paymentAccount" defaultValue={toEnglish(editingTransaction?.paymentAccount ?? 'Cash')} required>
-                  <option value="Cash">Cash</option>
-                  <optgroup label="Vietnamese banks">{INCOME_ACCOUNTS.banks.map((account) => <option key={account} value={account}>{account}</option>)}</optgroup>
-                  <optgroup label="E-wallets">{INCOME_ACCOUNTS.wallets.map((account) => <option key={account} value={account}>{account}</option>)}</optgroup>
-                </select>
-              </label>
+              {/* Income puts "Income source" beside the account, so both types have the same number of rows. */}
+              <div className={formType === 'income' ? 'form-two-col keep-cols' : 'form-row'}>
+                {formType === 'income' && (
+                  <label className="form-field">
+                    <span>Income source</span>
+                    <select name="incomeSource" defaultValue={getIncomeSource(editingTransaction)} required>
+                      {INCOME_SOURCES.map((source) => <option key={source}>{source}</option>)}
+                    </select>
+                  </label>
+                )}
+                <div className="form-field">
+                  <span id="payment-account-label">{formType === 'income' ? 'Received in' : 'Paid from'}</span>
+                  <AccountPicker name="paymentAccount" labelId="payment-account-label" defaultValue={toEnglish(editingTransaction?.paymentAccount ?? 'Cash')} />
+                </div>
+              </div>
               <label className="form-field">
                 <span>Note <small>optional</small></span>
-                <input name="note" type="text" placeholder="Example: December salary" defaultValue={editingTransaction?.note} maxLength={70} />
+                <input name="note" type="text" placeholder="Example: December salary" defaultValue={editingTransaction ? toEnglish(editingTransaction.note) : undefined} maxLength={70} />
               </label>
               {formError && <p className="form-error">{formError}</p>}
               <button className="button button-primary button-block" type="submit">{editingTransaction ? <Check size={16} /> : <Plus size={16} />}{editingTransaction ? 'Save changes' : 'Save transaction'}</button>
