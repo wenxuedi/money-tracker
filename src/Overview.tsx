@@ -25,6 +25,7 @@ export function Overview(props: {
   recentTotals: DayTotals
   monthCount: number
   expenseCategories: string[]
+  incomeNames: string[]
   onQuickAdd: (transaction: Transaction) => void
   onOpenDraft: (draft: TransactionDraft) => void
   onAddMoney: () => void
@@ -43,7 +44,7 @@ export function Overview(props: {
 
   return (
     <>
-      <QuickAdd today={today} expenseCategories={props.expenseCategories} onAdd={props.onQuickAdd} onOpenDetails={props.onOpenDraft} />
+      <QuickAdd today={today} expenseCategories={props.expenseCategories} incomeNames={props.incomeNames} onAdd={props.onQuickAdd} onOpenDetails={props.onOpenDraft} />
 
       <section className="hero" aria-label="Financial overview">
         <div className="hero-balance">

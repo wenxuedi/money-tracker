@@ -6,14 +6,15 @@ import { parseQuickEntry } from './quickParse'
 import type { TransactionDraft } from './TransactionModal'
 
 /** One line in, one transaction out: "cafe 35k momo". Shows what it understood before saving. */
-export function QuickAdd({ today, expenseCategories, onAdd, onOpenDetails }: {
+export function QuickAdd({ today, expenseCategories, incomeNames, onAdd, onOpenDetails }: {
   today: string
   expenseCategories: string[]
+  incomeNames: string[]
   onAdd: (transaction: Transaction) => void
   onOpenDetails: (draft: TransactionDraft) => void
 }) {
   const [text, setText] = useState('')
-  const draft = useMemo(() => text.trim() ? parseQuickEntry(text, today, expenseCategories) : null, [expenseCategories, text, today])
+  const draft = useMemo(() => text.trim() ? parseQuickEntry(text, today, expenseCategories, incomeNames) : null, [expenseCategories, incomeNames, text, today])
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()

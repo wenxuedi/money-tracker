@@ -10,7 +10,7 @@ import { GOLD_LOCAL_PRODUCTS_KEY, GOLD_STORAGE_KEY, isGoldHolding, mergeLocalGol
 import { mergeSnapshots, readSnapshots, useGoldPrices, useGoldValuation } from './goldPrices'
 import { connectGoogleDrive, disconnectGoogleDrive, saveBackupToDrive } from './googleDrive'
 import {
-  accountBalancesOf, addMonths, BUDGET_CATEGORIES, BUDGET_STORAGE_KEY, CATEGORIES, GOLD_ACCOUNT, localDay, localMonth,
+  accountBalancesOf, addMonths, BUDGET_CATEGORIES, BUDGET_STORAGE_KEY, CATEGORIES, GOLD_ACCOUNT, INCOME_SOURCES, localDay, localMonth,
   mergeById, monthYearLabel, newestFirst, readBudgetLimits, readTransactions, STORAGE_KEY, toEnglish, totalsByDay, totalsOf,
   TRANSFER_CATEGORY, type Transaction, type TransactionType,
 } from './ledger'
@@ -153,10 +153,26 @@ function App() {
     return { month, ...totalsOf(transactions.filter((item) => item.date.startsWith(month))) }
   }), [selectedMonth, transactions])
 
+  // Built-in categories, then your own: named budget limits and any name you've typed on an expense.
   const expenseCategories = useMemo(() => {
-    const custom = Object.keys(budgetLimits).filter((category) => !CATEGORIES.expense.includes(category))
-    return [...BUDGET_CATEGORIES, ...custom, 'Other']
-  }, [budgetLimits])
+    const custom = new Set(Object.keys(budgetLimits))
+    transactions.forEach((item) => { if (item.type === 'expense') custom.add(toEnglish(item.category)) })
+    CATEGORIES.expense.forEach((category) => custom.delete(category))
+    return [...BUDGET_CATEGORIES, ...[...custom].sort((a, b) => a.localeCompare(b)), 'Other']
+  }, [budgetLimits, transactions])
+
+  // Income categories and sources, including names typed in quick add ("vcb 200k tiền lời").
+  const incomeLists = useMemo(() => {
+    const categories = new Set<string>(CATEGORIES.income)
+    const sources = new Set<string>(INCOME_SOURCES)
+    transactions.forEach((item) => {
+      if (item.type !== 'income') return
+      // Old entries stored the source as their category ("Lương"); those aren't categories of their own.
+      if (!INCOME_SOURCES.includes(toEnglish(item.category))) categories.add(toEnglish(item.category))
+      if (item.incomeSource) sources.add(toEnglish(item.incomeSource))
+    })
+    return { categories: [...categories], sources: [...sources], names: [...new Set<string>([...categories, ...sources])] }
+  }, [transactions])
 
   const dueRules = useMemo(() => recurringRules.filter((rule) => isDue(rule, today)), [recurringRules, today])
   // Alerts always look at this month, whatever month is being browsed.
@@ -402,6 +418,7 @@ function App() {
             recentTotals={monthDayTotals}
             monthCount={monthTransactions.length}
             expenseCategories={expenseCategories}
+            incomeNames={incomeLists.names}
             onQuickAdd={quickAdd}
             onOpenDraft={openDraft}
             onAddMoney={() => openNew('income')}
@@ -442,7 +459,7 @@ function App() {
         )}
 
         {tab === 'transactions' && <>
-          <QuickAdd today={today} expenseCategories={expenseCategories} onAdd={quickAdd} onOpenDetails={openDraft} />
+          <QuickAdd today={today} expenseCategories={expenseCategories} incomeNames={incomeLists.names} onAdd={quickAdd} onOpenDetails={openDraft} />
           <section className="section" aria-labelledby="transactions-title">
             <div className="section-heading transactions-heading">
               <div>
@@ -481,6 +498,8 @@ function App() {
           isEdit={modal.isEdit}
           today={today}
           expenseCategories={expenseCategories}
+          incomeCategories={incomeLists.categories}
+          incomeSources={incomeLists.sources}
           onSave={saveTransaction}
           onClose={closeModal}
           onManageRecurring={() => { setModal(null); setIsRecurringOpen(true) }}

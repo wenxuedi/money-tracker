@@ -1,16 +1,20 @@
 import { useState } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, Plus, Repeat, X } from 'lucide-react'
 import { AccountPicker } from './accounts'
-import { CATEGORIES, formatAmountInput, getEditorCategory, getIncomeSource, INCOME_SOURCES, toEnglish, TRANSFER_CATEGORY, type Transaction, type TransactionType } from './ledger'
+import { CategoryInput } from './CategoryInput'
+import { plain } from './quickParse'
+import { formatAmountInput, getEditorCategory, getIncomeSource, INCOME_SOURCES, toEnglish, TRANSFER_CATEGORY, type Transaction, type TransactionType } from './ledger'
 import { useEscape } from './useEscape'
 
 export type TransactionDraft = Partial<Transaction> & { type: TransactionType }
 
-export function TransactionModal({ initial, isEdit, today, expenseCategories, onSave, onClose, onManageRecurring }: {
+export function TransactionModal({ initial, isEdit, today, expenseCategories, incomeCategories, incomeSources, onSave, onClose, onManageRecurring }: {
   initial: TransactionDraft
   isEdit: boolean
   today: string
   expenseCategories: string[]
+  incomeCategories: string[]
+  incomeSources: string[]
   /** `repeat` asks for a monthly rule based on this entry. */
   onSave: (transaction: Transaction, repeat: boolean) => void
   onClose: () => void
@@ -23,9 +27,16 @@ export function TransactionModal({ initial, isEdit, today, expenseCategories, on
   const [error, setError] = useState('')
   useEscape(onClose)
 
-  const categories = type === 'expense' ? expenseCategories : CATEGORIES.income
+  const categories = type === 'expense' ? expenseCategories : incomeCategories
+  // Keep whatever name the entry has, even one that isn't in the list. Old income entries stored their
+  // source as the category ("Lương"); those open as "Income".
+  const savedCategory = initial.type === type && initial.category ? toEnglish(initial.category) : ''
+  const legacySource = type === 'income' && !categories.includes(savedCategory) && INCOME_SOURCES.includes(savedCategory)
+  const startCategory = savedCategory && !legacySource ? savedCategory : getEditorCategory(initial, type === 'transfer' ? 'expense' : type, categories)
   const day = Number(date.slice(8, 10)) || 1
   const editingLegacy = isEdit ? initial as Transaction : null
+  const startSource = initial.incomeSource ? toEnglish(initial.incomeSource) : getIncomeSource(editingLegacy)
+  const sourceOptions = incomeSources.includes(startSource) ? incomeSources : [...incomeSources, startSource]
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -36,7 +47,9 @@ export function TransactionModal({ initial, isEdit, today, expenseCategories, on
     const from = String(formData.get('paymentAccount') ?? 'Cash')
     const to = String(formData.get('toAccount') ?? 'Cash')
     if (type === 'transfer' && from === to) return setError('Choose two different accounts.')
-    const category = type === 'transfer' ? TRANSFER_CATEGORY : String(formData.get('category'))
+    const typed = String(formData.get('category') ?? '').trim().replace(/\s+/g, ' ')
+    // "food & drink" or "tui than tai" reuse the name already in the list; an empty field is Other.
+    const category = type === 'transfer' ? TRANSFER_CATEGORY : categories.find((option) => plain(option) === plain(typed)) ?? (typed ? typed.charAt(0).toLocaleUpperCase('vi') + typed.slice(1) : 'Other')
     const incomeSource = type === 'income' ? String(formData.get('incomeSource') ?? 'Salary') : undefined
     onSave({
       id: isEdit && initial.id ? initial.id : crypto.randomUUID(),
@@ -98,12 +111,10 @@ export function TransactionModal({ initial, isEdit, today, expenseCategories, on
           ) : (
             <>
               <div className="form-two-col">
-                <label className="form-field">
+                <div className="form-field">
                   <span>Category</span>
-                  <select name="category" key={type} defaultValue={getEditorCategory(initial, type, categories)}>
-                    {categories.map((category) => <option key={category}>{category}</option>)}
-                  </select>
-                </label>
+                  <CategoryInput name="category" key={type} defaultValue={startCategory} options={categories} />
+                </div>
                 <label className="form-field">
                   <span>Date</span>
                   <input name="date" type="date" value={date} onChange={(event) => setDate(event.target.value)} required />
@@ -114,8 +125,8 @@ export function TransactionModal({ initial, isEdit, today, expenseCategories, on
                 {type === 'income' && (
                   <label className="form-field">
                     <span>Income source</span>
-                    <select name="incomeSource" defaultValue={initial.incomeSource ?? getIncomeSource(editingLegacy)} required>
-                      {INCOME_SOURCES.map((source) => <option key={source}>{source}</option>)}
+                    <select name="incomeSource" defaultValue={startSource} required>
+                      {sourceOptions.map((source) => <option key={source}>{source}</option>)}
                     </select>
                   </label>
                 )}

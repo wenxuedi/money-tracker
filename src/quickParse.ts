@@ -111,9 +111,40 @@ const readAccount = (tokens: string[], index: number) => {
   return null
 }
 
-export const parseQuickEntry = (text: string, today: string, expenseCategories: string[]): QuickDraft | null => {
+/** Capitalises typed text, or reuses the spelling of a name you already have ("tien loi" → "Tiền lời"). */
+const nameFrom = (typed: string, known: string[]) =>
+  known.find((name) => plain(name) === plain(typed)) ?? typed.charAt(0).toLocaleUpperCase('vi') + typed.slice(1)
+
+/**
+ * "momo 40k", "vcb 200k tiền lời": a line that starts with an account and then an amount is money coming
+ * into that account. The words after the amount name its category and source; with none, both are Other.
+ */
+const readDeposit = (original: string[], tokens: string[], today: string, incomeNames: string[]): QuickDraft | null => {
+  const lead = readAccount(tokens, 0)
+  if (!lead) return null
+  const amountHit = readAmount(tokens[lead.length] ?? '', tokens[lead.length + 1])
+  if (!amountHit || !(amountHit.amount > 0)) return null
+  let date = today
+  const rest: string[] = []
+  for (let index = lead.length + (amountHit.usedNext ? 2 : 1); index < tokens.length; index++) {
+    const dateHit = readDate(tokens, index, today)
+    if (dateHit) {
+      date = dateHit.date
+      index += dateHit.length - 1
+      continue
+    }
+    rest.push(original[index])
+  }
+  const typed = rest.join(' ').trim()
+  const label = typed ? nameFrom(typed, incomeNames) : 'Other'
+  return { type: 'income', amount: amountHit.amount, category: label, date, note: label, paymentAccount: lead.account, incomeSource: label }
+}
+
+export const parseQuickEntry = (text: string, today: string, expenseCategories: string[], incomeNames: string[] = []): QuickDraft | null => {
   const original = text.trim().split(/\s+/).filter(Boolean)
   const tokens = original.map(plain)
+  const deposit = readDeposit(original, tokens, today, incomeNames)
+  if (deposit) return deposit
   const keep = original.map(() => true)
   let amount = 0
   let date = today
