@@ -1,0 +1,27 @@
+import { Bus, Coins, CreditCard, FileText, HeartPulse, House, MoreHorizontal, ShoppingBag, Sparkles, Utensils, Wallet, type LucideIcon } from 'lucide-react'
+
+export const CATEGORY_ICONS: Record<string, LucideIcon> = {
+  Salary: CreditCard,
+  Freelance: Sparkles,
+  Investment: Wallet,
+  Gift: Sparkles,
+  'Food & Drink': Utensils,
+  Housing: House,
+  Transport: Bus,
+  Shopping: ShoppingBag,
+  Health: HeartPulse,
+  Bills: FileText,
+  Gold: Coins,
+  Other: MoreHorizontal,
+  Lương: CreditCard,
+  'Làm thêm': Sparkles,
+  'Đầu tư': Wallet,
+  'Quà tặng': Sparkles,
+  'Ăn uống': Utensils,
+  'Nhà cửa': House,
+  'Di chuyển': Bus,
+  'Mua sắm': ShoppingBag,
+  'Sức khỏe': HeartPulse,
+  'Hóa đơn': FileText,
+  Khác: MoreHorizontal,
+}

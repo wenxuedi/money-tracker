@@ -1,151 +1,28 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Check, Coins, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { AccountPicker } from './accounts'
+import { accountLabel } from './accountData'
 import { LOCAL_ID_PREFIX, isLocalProductId, type GoldHolding, type LocalGoldPrice, type LocalGoldProduct } from './goldData'
+import { followedQuote, useGoldValuation, type GoldKind, type GoldPrices, type GoldQuote } from './goldPrices'
+import { GoldValueChart } from './GoldValueChart'
+import { useEscape } from './useEscape'
 
-// ---------- Data ----------
-
-type GoldKind = 'local' | 'bar' | 'ring' | 'jewelry'
-
-type GoldQuote = {
-  id: string
-  name: string
-  kind: GoldKind
-  source: 'vang.today' | 'PNJ' | 'local'
-  /** What the shop pays you per chỉ (buy-back price), VND. */
-  buy: number
-  /** What the shop sells at per chỉ, VND. */
-  sell: number | null
-  /** Change of the buy-back price since the previous update, per chỉ, VND. */
-  change: number | null
-  updatedAt: number
-}
-
-const PRICE_CACHE_KEY = 'money-tracker-gold-prices-v1'
 /** Select value for creating a new local shop product from the purchase form. */
 const NEW_LOCAL = '__new_local'
 /** A local price older than this gets a reminder to update it. */
 const LOCAL_STALE_MS = 3 * 24 * 60 * 60 * 1000
-const REFRESH_MS = 5 * 60 * 1000
-const CHI_PER_LUONG = 10
 
 /** Vietnamese gold units, in chỉ: 1 lượng = 10 chỉ = 100 phân. */
 type GoldUnit = 'phan' | 'chi' | 'luong'
-const UNIT_IN_CHI: Record<GoldUnit, number> = { phan: 0.1, chi: 1, luong: CHI_PER_LUONG }
+const UNIT_IN_CHI: Record<GoldUnit, number> = { phan: 0.1, chi: 1, luong: 10 }
 const UNIT_LABELS: Record<GoldUnit, string> = { phan: 'phân', chi: 'chỉ', luong: 'lượng' }
 const QUICK_QUANTITIES = ['0.1', '0.2', '0.5', '1']
-
-const VANG_TODAY_URL = 'https://www.vang.today/api/prices'
-const PNJ_URL = 'https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00'
-
-const VANG_TODAY_RINGS = new Set(['SJ9999', 'BT9999NTT', 'PQHN24NTT', 'DOJINHTV'])
-const PNJ_RINGS = new Set(['N24K', 'KB', 'TL', 'PNJ'])
-// vang.today's own names for SJC bars and rings are easy to mix up.
-const VANG_TODAY_NAMES: Record<string, string> = { SJL1L10: 'SJC bar 9999', SJ9999: 'SJC ring 9999' }
 
 const KIND_LABELS: Record<GoldKind, string> = {
   local: 'Local shops (your price)',
   bar: 'Gold bars',
   ring: 'Rings & coins',
   jewelry: 'Jewelry (PNJ)',
-}
-
-// ---------- Live prices ----------
-
-const fetchJson = async (url: string) => {
-  const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 10000)
-  try {
-    const response = await fetch(url, { signal: controller.signal })
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    return await response.json() as unknown
-  } finally {
-    window.clearTimeout(timer)
-  }
-}
-
-// vang.today quotes VND per lượng.
-const fetchVangToday = async (): Promise<GoldQuote[]> => {
-  const data = await fetchJson(VANG_TODAY_URL) as { timestamp?: number; prices?: Record<string, { name?: string; buy?: number; sell?: number; change_buy?: number; currency?: string }> }
-  const updatedAt = (data.timestamp ?? Date.now() / 1000) * 1000
-  return Object.entries(data.prices ?? {})
-    .filter(([, quote]) => quote.currency === 'VND' && typeof quote.buy === 'number' && quote.buy > 0)
-    .map(([code, quote]) => ({
-      id: `vt:${code}`,
-      name: VANG_TODAY_NAMES[code] ?? quote.name ?? code,
-      kind: VANG_TODAY_RINGS.has(code) ? 'ring' : 'bar',
-      source: 'vang.today',
-      buy: quote.buy! / CHI_PER_LUONG,
-      sell: typeof quote.sell === 'number' && quote.sell > 0 ? quote.sell / CHI_PER_LUONG : null,
-      change: typeof quote.change_buy === 'number' ? quote.change_buy / CHI_PER_LUONG : null,
-      updatedAt,
-    }))
-}
-
-// PNJ quotes thousands of VND per chỉ; updateDate is "dd/mm/yyyy hh:mm:ss" in Vietnam time.
-const fetchPnj = async (): Promise<GoldQuote[]> => {
-  const data = await fetchJson(PNJ_URL) as { updateDate?: string; data?: { masp?: string; tensp?: string; giamua?: number; giaban?: number }[] }
-  const match = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})/.exec(data.updateDate ?? '')
-  const updatedAt = match ? Date.parse(`${match[3]}-${match[2]}-${match[1]}T${match[4]}:${match[5]}:00+07:00`) : Date.now()
-  return (data.data ?? [])
-    .filter((item) => item.masp && !item.masp.startsWith('RAW') && typeof item.giamua === 'number' && item.giamua > 0)
-    .map((item) => ({
-      id: `pnj:${item.masp}`,
-      name: `PNJ · ${item.tensp ?? item.masp}`,
-      kind: item.masp === 'SJC' ? 'bar' : PNJ_RINGS.has(item.masp!) ? 'ring' : 'jewelry',
-      source: 'PNJ',
-      buy: item.giamua! * 1000,
-      sell: typeof item.giaban === 'number' && item.giaban > 0 ? item.giaban * 1000 : null,
-      change: null,
-      updatedAt,
-    }))
-}
-
-type PriceState = { quotes: GoldQuote[]; fetchedAt: number; status: 'loading' | 'ok' | 'error' }
-
-const readPriceCache = (): PriceState => {
-  try {
-    const cached = JSON.parse(localStorage.getItem(PRICE_CACHE_KEY) ?? 'null') as { quotes?: GoldQuote[]; fetchedAt?: number } | null
-    if (cached && Array.isArray(cached.quotes)) return { quotes: cached.quotes, fetchedAt: cached.fetchedAt ?? 0, status: 'loading' }
-  } catch {
-    // ignore a broken cache
-  }
-  return { quotes: [], fetchedAt: 0, status: 'loading' }
-}
-
-// Both sources are asked at once; if one is down, the other still gives prices.
-const fetchAllQuotes = async () => {
-  const results = await Promise.allSettled([fetchVangToday(), fetchPnj()])
-  return results.flatMap((result) => result.status === 'fulfilled' ? result.value : [])
-}
-
-function useGoldPrices() {
-  const [state, setState] = useState<PriceState>(readPriceCache)
-
-  const apply = useCallback((quotes: GoldQuote[]) => {
-    if (!quotes.length) {
-      setState((current) => ({ ...current, status: 'error' }))
-      return
-    }
-    const next = { quotes, fetchedAt: Date.now() }
-    localStorage.setItem(PRICE_CACHE_KEY, JSON.stringify(next))
-    setState({ ...next, status: 'ok' })
-  }, [])
-
-  useEffect(() => {
-    const load = () => fetchAllQuotes().then(apply)
-    void load()
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void load()
-    }, REFRESH_MS)
-    return () => window.clearInterval(timer)
-  }, [apply])
-
-  const refresh = () => {
-    setState((current) => ({ ...current, status: 'loading' }))
-    void fetchAllQuotes().then(apply)
-  }
-
-  return { ...state, refresh }
 }
 
 // ---------- Formatting ----------
@@ -168,27 +45,6 @@ const priceSetNow = (buy: number, sell: number | null): LocalGoldPrice => ({ buy
 const stampNow = () => Date.now()
 const parseQuantity = (value: string) => Number(value.replace(',', '.'))
 
-// ---------- Section ----------
-
-const followedQuote = (product: LocalGoldProduct | undefined, live: Map<string, GoldQuote>) =>
-  product?.follow ? live.get(product.follow.quoteId) : undefined
-
-/** A local product priced from the live quote it follows (plus its difference), or from the price entered by hand. */
-const localQuote = (product: LocalGoldProduct, live: Map<string, GoldQuote>): GoldQuote => {
-  const reference = followedQuote(product, live)
-  const offset = product.follow?.offset ?? 0
-  return {
-    id: product.id,
-    name: product.name,
-    kind: 'local',
-    source: 'local',
-    buy: reference ? Math.max(0, reference.buy + offset) : product.price?.buy ?? 0,
-    sell: reference ? (reference.sell ? reference.sell + offset : null) : product.price?.sell ?? null,
-    change: reference ? reference.change : null,
-    updatedAt: reference ? reference.updatedAt : product.price?.updatedAt ?? 0,
-  }
-}
-
 /** Best live quote to follow for a local product, guessed from its name. */
 const suggestReference = (name: string, quotes: GoldQuote[]) => {
   const text = name.toLocaleLowerCase('vi')
@@ -202,20 +58,23 @@ const suggestReference = (name: string, quotes: GoldQuote[]) => {
 
 const offsetLabel = (offset: number) => offset ? ` ${offset > 0 ? '+' : '−'} ${formatVnd(Math.abs(offset))}` : ''
 
-export function GoldSection({ holdings, onChange, localProducts, onLocalProductsChange, today }: {
+// ---------- Section ----------
+
+export function GoldSection({ holdings, onChange, localProducts, onLocalProductsChange, today, prices, payments, onPayment }: {
   holdings: GoldHolding[]
   onChange: (next: GoldHolding[]) => void
   localProducts: LocalGoldProduct[]
   onLocalProductsChange: (next: LocalGoldProduct[]) => void
   today: string
+  prices: GoldPrices
+  /** Account each purchase was paid from, by holding id, when the payment is recorded. */
+  payments: Record<string, string>
+  /** Record (account) or drop (null) the payment entry of a purchase. */
+  onPayment: (holding: GoldHolding, account: string | null) => void
 }) {
-  const prices = useGoldPrices()
   const [editing, setEditing] = useState<GoldHolding | 'new' | null>(null)
   const [editingLocal, setEditingLocal] = useState<LocalGoldProduct | null>(null)
-  // Local products are always offered; they only count as priced once the user has set a price.
-  const liveById = useMemo(() => new Map(prices.quotes.map((quote) => [quote.id, quote])), [prices.quotes])
-  const options = useMemo(() => [...localProducts.map((product) => localQuote(product, liveById)), ...prices.quotes], [liveById, localProducts, prices.quotes])
-  const quoteById = useMemo(() => new Map(options.filter((quote) => quote.buy > 0).map((quote) => [quote.id, quote])), [options])
+  const { liveById, options, rows, totals } = useGoldValuation(holdings, localProducts, prices.quotes)
   const localById = useMemo(() => new Map(localProducts.map((product) => [product.id, product])), [localProducts])
   const [openedAt] = useState(Date.now)
   // A product that follows a live price never goes stale while that price is available.
@@ -230,37 +89,24 @@ export function GoldSection({ holdings, onChange, localProducts, onLocalProducts
       : [...localProducts, product])
   }
 
-  const rows = useMemo(() => holdings
-    .map((holding) => {
-      const quote = quoteById.get(holding.productId)
-      const cost = holding.quantity * holding.price
-      const value = quote ? holding.quantity * quote.buy : null
-      return { holding, quote, cost, value, profit: value === null ? null : value - cost }
-    })
-    .sort((a, b) => b.holding.date.localeCompare(a.holding.date)), [holdings, quoteById])
-
-  const totals = rows.reduce((sum, row) => ({
-    quantity: sum.quantity + row.holding.quantity,
-    cost: sum.cost + row.cost,
-    valuedCost: sum.valuedCost + (row.value === null ? 0 : row.cost),
-    value: sum.value + (row.value ?? 0),
-    missing: sum.missing || row.value === null,
-  }), { quantity: 0, cost: 0, valuedCost: 0, value: 0, missing: false })
   const totalProfit = totals.value - totals.valuedCost
   const totalPercent = totals.valuedCost ? (totalProfit / totals.valuedCost) * 100 : 0
   const latestUpdate = Math.max(0, ...prices.quotes.map((quote) => quote.updatedAt))
 
-  const save = (holding: GoldHolding, localProduct?: LocalGoldProduct) => {
+  const save = (holding: GoldHolding, localProduct: LocalGoldProduct | undefined, payment: string | null) => {
     if (localProduct) upsertLocal(localProduct)
     onChange(holdings.some((item) => item.id === holding.id)
       ? holdings.map((item) => item.id === holding.id ? holding : item)
       : [holding, ...holdings])
+    onPayment(holding, payment)
     setEditing(null)
   }
 
   const remove = (holding: GoldHolding) => {
-    if (!window.confirm(`Delete ${formatQuantity(holding.quantity)} chỉ of ${holding.productName}?`)) return
+    const paid = payments[holding.id]
+    if (!window.confirm(`Delete ${formatQuantity(holding.quantity)} chỉ of ${holding.productName}?${paid ? ` Its payment from ${accountLabel(paid)} is removed too.` : ''}`)) return
     onChange(holdings.filter((item) => item.id !== holding.id))
+    onPayment(holding, null)
   }
 
   const priceStatus = prices.status === 'error'
@@ -268,10 +114,11 @@ export function GoldSection({ holdings, onChange, localProducts, onLocalProducts
     : latestUpdate ? `Live prices · updated ${formatUpdated(latestUpdate)}` : 'Loading live prices…'
 
   return (
+    <>
     <section className="section" id="gold" aria-labelledby="gold-title">
       <div className="section-heading">
         <div>
-          <h2 id="gold-title">Gold</h2>
+          <h2 id="gold-title">Holdings</h2>
           <p className={`gold-status ${prices.status}`}>
             <span className="gold-live-dot" aria-hidden="true" />{priceStatus}
             <button className="icon-button gold-refresh" onClick={prices.refresh} disabled={prices.status === 'loading'} aria-label="Refresh gold prices" title="Refresh gold prices"><RefreshCw size={13} className={prices.status === 'loading' ? 'spin' : ''} /></button>
@@ -297,12 +144,13 @@ export function GoldSection({ holdings, onChange, localProducts, onLocalProducts
             {rows.map(({ holding, quote, profit, cost }) => {
               const local = localById.get(holding.productId)
               const name = local?.name ?? holding.productName
+              const paidFrom = payments[holding.id]
               return (
               <div className="gold-row" key={holding.id}>
                 <span className="gold-icon" aria-hidden="true"><Coins size={16} /></span>
                 <div className="gold-main">
                   <strong title={name}>{name}</strong>
-                  <span>{formatQuantity(holding.quantity)} chỉ · {formatDay(holding.date)}{holding.note ? ` · ${holding.note}` : ''}</span>
+                  <span>{formatQuantity(holding.quantity)} chỉ · {formatDay(holding.date)}{paidFrom ? ` · paid from ${accountLabel(paidFrom)}` : ''}{holding.note ? ` · ${holding.note}` : ''}</span>
                 </div>
                 <div className="gold-prices">
                   <div className="gold-price"><span>Bought at</span><b>{formatVnd(holding.price)}</b></div>
@@ -350,20 +198,24 @@ export function GoldSection({ holdings, onChange, localProducts, onLocalProducts
         </div>
       )}
 
-      {editing && <GoldModal holding={editing === 'new' ? null : editing} quotes={options} localProducts={localProducts} today={today} onSave={save} onClose={() => setEditing(null)} />}
+      {editing && <GoldModal holding={editing === 'new' ? null : editing} quotes={options} localProducts={localProducts} today={today} paidFrom={editing === 'new' ? undefined : payments[editing.id]} onSave={save} onClose={() => setEditing(null)} />}
       {editingLocal && <LocalPriceModal product={editingLocal} liveQuotes={prices.quotes} onSave={(next) => { upsertLocal(next); setEditingLocal(null) }} onClose={() => setEditingLocal(null)} />}
     </section>
+
+    <GoldValueChart holdings={holdings} localProducts={localProducts} liveById={liveById} today={today} />
+    </>
   )
 }
 
 // ---------- Add / edit form ----------
 
-function GoldModal({ holding, quotes, localProducts, today, onSave, onClose }: {
+function GoldModal({ holding, quotes, localProducts, today, paidFrom, onSave, onClose }: {
   holding: GoldHolding | null
   quotes: GoldQuote[]
   localProducts: LocalGoldProduct[]
   today: string
-  onSave: (holding: GoldHolding, localProduct?: LocalGoldProduct) => void
+  paidFrom: string | undefined
+  onSave: (holding: GoldHolding, localProduct: LocalGoldProduct | undefined, payment: string | null) => void
   onClose: () => void
 }) {
   // Keep a product that is no longer quoted selectable when editing.
@@ -388,6 +240,8 @@ function GoldModal({ holding, quotes, localProducts, today, onSave, onClose }: {
     return current ? formatVnd(current.buy) : ''
   })
   const [shopName, setShopName] = useState('')
+  const [recordPayment, setRecordPayment] = useState(!!paidFrom)
+  const [paymentAccount, setPaymentAccount] = useState(paidFrom ?? 'Cash')
 
   const factor = UNIT_IN_CHI[unit]
   const isNewLocal = productId === NEW_LOCAL
@@ -405,13 +259,7 @@ function GoldModal({ holding, quotes, localProducts, today, onSave, onClose }: {
   const priceValue = Number(price.replace(/\D/g, ''))
   const total = quantityValue > 0 && priceValue > 0 ? quantityValue * priceValue : 0
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useEscape(onClose)
 
   const switchUnit = (next: GoldUnit) => {
     if (next === unit) return
@@ -446,7 +294,7 @@ function GoldModal({ holding, quotes, localProducts, today, onSave, onClose }: {
       price: priceValue / factor,
       date,
       note: note.trim(),
-    }, localProduct)
+    }, localProduct, recordPayment ? paymentAccount : null)
   }
 
   const groups = (['local', 'bar', 'ring', 'jewelry'] as const)
@@ -537,6 +385,14 @@ function GoldModal({ holding, quotes, localProducts, today, onSave, onClose }: {
               <input type="text" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Shop, gift…" maxLength={40} />
             </label>
           </div>
+          <div className="form-field gold-payment">
+            <label className="check-row">
+              <input type="checkbox" checked={recordPayment} onChange={(event) => setRecordPayment(event.target.checked)} />
+              <span>Record the payment from an account<small>Moves {total ? `${formatVnd(total)} VND` : 'the total'} out of that account's balance. It is not counted as spending.</small></span>
+            </label>
+            {recordPayment && <AccountPicker name="goldPaymentAccount" labelId="gold-payment-label" defaultValue={paymentAccount} onChange={setPaymentAccount} />}
+            <span id="gold-payment-label" className="visually-hidden">Paid from</span>
+          </div>
           {error && <p className="form-error">{error}</p>}
           <button className="button button-primary button-block" type="submit">{holding ? <Check size={16} /> : <Plus size={16} />}{holding ? 'Save changes' : 'Save purchase'}</button>
         </form>
@@ -563,13 +419,7 @@ function LocalPriceModal({ product, liveQuotes, onSave, onClose }: {
   const [sell, setSell] = useState(price?.sell ? formatVnd(price.sell) : '')
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useEscape(onClose)
 
   const reference = liveQuotes.find((quote) => quote.id === quoteId)
   const offsetValue = Number(offset.replace(/\D/g, '')) * (direction === 'minus' ? -1 : 1)

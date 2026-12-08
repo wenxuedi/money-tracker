@@ -1,15 +1,14 @@
-export type DriveTransaction = {
-  id: string
-  type: 'income' | 'expense'
-  category: string
-  amount: number
-  date: string
-  note: string
-  incomeSource?: string
-  paymentAccount?: string
-}
+import { cleanBudgetLimits, isTransaction, type Transaction } from './ledger'
 
-export type DriveBudgetLimits = Record<string, number>
+/** Everything the Drive backup file holds. */
+export type BackupData = {
+  transactions: Transaction[]
+  budgetLimits: Record<string, number>
+  gold: unknown[]
+  goldLocalProducts: unknown[]
+  recurring: unknown[]
+  goldSnapshots: unknown
+}
 
 type GoogleTokenResponse = {
   access_token?: string
@@ -79,22 +78,6 @@ const cacheSessionToken = (token: string, expiresIn: number) => {
 const clearAccessToken = () => {
   accessToken = ''
     try { sessionStorage.removeItem(SESSION_TOKEN_KEY) } catch { return }
-}
-
-const isTransaction = (value: unknown): value is DriveTransaction => {
-  if (!value || typeof value !== 'object') return false
-  const item = value as Partial<DriveTransaction>
-  return typeof item.id === 'string'
-    && (item.type === 'income' || item.type === 'expense')
-    && typeof item.category === 'string'
-    && typeof item.amount === 'number'
-    && Number.isFinite(item.amount)
-    && item.amount > 0
-    && typeof item.date === 'string'
-    && /^\d{4}-\d{2}-\d{2}$/.test(item.date)
-    && typeof item.note === 'string'
-    && (item.incomeSource === undefined || typeof item.incomeSource === 'string')
-    && (item.paymentAccount === undefined || typeof item.paymentAccount === 'string')
 }
 
 const ensureIdentityScript = async () => {
@@ -184,10 +167,12 @@ export const connectGoogleDrive = async (clientId: string, allowedEmail: string,
     }
 
     backupFileId = await findBackupFile()
-    let transactions: DriveTransaction[] = []
-    let budgetLimits: DriveBudgetLimits = {}
+    let transactions: Transaction[] = []
+    let budgetLimits: Record<string, number> = {}
     let gold: unknown[] = []
     let goldLocalProducts: unknown = null
+    let recurring: unknown[] = []
+    let goldSnapshots: unknown = null
     if (backupFileId) {
       const response = await driveFetch(`https://www.googleapis.com/drive/v3/files/${backupFileId}?alt=media`)
       const backup: unknown = await response.json()
@@ -200,14 +185,13 @@ export const connectGoogleDrive = async (clientId: string, allowedEmail: string,
       const savedGold = (backup as { gold?: unknown }).gold
       if (Array.isArray(savedGold)) gold = savedGold
       goldLocalProducts = (backup as { goldLocalProducts?: unknown }).goldLocalProducts ?? null
-      const savedLimits = (backup as { budgetLimits?: unknown }).budgetLimits
-      if (savedLimits && typeof savedLimits === 'object' && !Array.isArray(savedLimits)) {
-        budgetLimits = Object.fromEntries(Object.entries(savedLimits)
-          .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]) && entry[1] > 0))
-      }
+      const savedRecurring = (backup as { recurring?: unknown }).recurring
+      if (Array.isArray(savedRecurring)) recurring = savedRecurring
+      goldSnapshots = (backup as { goldSnapshots?: unknown }).goldSnapshots ?? null
+      budgetLimits = cleanBudgetLimits((backup as { budgetLimits?: unknown }).budgetLimits)
     }
     const picture = identity.picture?.startsWith('https://') ? identity.picture : ''
-    return { email: identity.email!, name: identity.name?.trim() || 'Google Account', picture, transactions, budgetLimits, gold, goldLocalProducts }
+    return { email: identity.email!, name: identity.name?.trim() || 'Google Account', picture, transactions, budgetLimits, gold, goldLocalProducts, recurring, goldSnapshots }
   } catch (error) {
     window.google?.accounts.oauth2.revoke(accessToken)
     clearAccessToken()
@@ -216,16 +200,13 @@ export const connectGoogleDrive = async (clientId: string, allowedEmail: string,
   }
 }
 
-export const saveTransactionsToDrive = async (transactions: DriveTransaction[], budgetLimits: DriveBudgetLimits, gold: unknown[], goldLocalProducts: unknown[]) => {
+export const saveBackupToDrive = async (data: BackupData) => {
   if (!accessToken) throw new Error('You are not connected to Google Drive.')
   const backup = JSON.stringify({
     format: 'giay-bac-backup',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
-    transactions,
-    budgetLimits,
-    gold,
-    goldLocalProducts,
+    ...data,
   })
 
   if (!backupFileId) {

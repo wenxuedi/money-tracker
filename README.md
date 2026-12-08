@@ -8,18 +8,19 @@ Live demo: https://wenxuedi.github.io/money-tracker/
 
 ## Features
 
-- Track income and expenses in a clean monthly dashboard.
-- Add, edit, search, filter, and delete transactions.
-- Choose a month directly from the calendar picker.
-- View spending by day or week with responsive charts.
-- Set monthly category budgets and track remaining or exceeded amounts.
-- Record gold purchases (type, quantity in chỉ or lượng, price paid) and compare them with live buy-back prices from vang.today and PNJ, refreshed every 5 minutes. Gold from local shops (e.g. vàng nhẫn địa phương, or a named shop and type such as "Nguyễn Đầy Chín · Vàng nữ trang 99") has no public price feed, so each local type either follows a similar live price plus a fixed difference per chỉ (e.g. PNJ 99% jewelry − 100,000), updating automatically, or uses a price you enter by hand, with a reminder when that price is more than 3 days old.
-- Format VND amounts with comma thousand separators (e.g. ₫1,250,000).
-- Preserve legacy income categories and source information, and display entries saved with older Vietnamese labels in English.
-- Save data locally in `localStorage`.
-- Optionally sync private data to Google Drive `appDataFolder` after OAuth sign-in.
-- Reuse short-lived OAuth sessions in `sessionStorage` for reload support.
-- Display the authenticated Google profile name and picture.
+The app is split into four tabs (Overview, Transactions, Spending, Gold). On phones they move to a bottom tab bar.
+
+- **Overview**: net worth (account balances plus the current value of your gold), the month's income, expenses and savings, a "Needs attention" list of monthly entries that are due and budgets running ahead of the month, balances for each account, and recent transactions.
+- **Quick add**: type one line such as `cafe 35k momo`, `lương 15tr vcb`, `grab 50k hôm qua` or `rút 2tr vcb`. The app reads the amount, category, account, date and type, shows a preview, and saves on Enter. "Edit details" opens the full form instead.
+- **Transactions**: add, edit, search and filter income, expenses and transfers, grouped by day. A transfer moves money between two accounts, such as withdrawing cash or topping up MoMo, and is not counted as income or spending.
+- **Monthly repeats**: mark any entry "Repeat every month" to create a rule (rent, internet, salary). Each rule either adds itself automatically on its day or waits on the Overview for you to add or skip it.
+- **Spending**: daily or 7-day spending chart (click a day to see what you spent), spending by category (click a category to see its expenses), and category budgets. Each budget shows a pace marker and a month-end projection, and warns when you are on track to go over. A six-month income and expense comparison is also included; click a month to open it.
+- **Gold**: record gold purchases (type, quantity in chỉ or lượng, price paid) and compare them with live buy-back prices from vang.today and PNJ, refreshed every 5 minutes. A purchase can optionally record its payment from an account. It is stored as a transfer into "Gold", so it lowers that account's balance without counting as spending.
+  - Local shop gold (e.g. "Nguyễn Đầy Chín · Vàng nữ trang 99") has no public price feed. Each local type either follows a similar live price plus a fixed difference per chỉ, or uses a price you enter by hand.
+  - **Value over time**: a 1M/3M/1Y chart of what your holdings are worth against what you paid, updated every day. It uses a year of daily prices from vang.today. PNJ and local shop prices are recorded daily from the day you start using the app. Before that day they are estimated from the SJC ring price trend.
+- **Installable (PWA)**: add the app to your home screen. A service worker caches the app shell so it opens offline.
+- Amounts in VND with comma thousand separators. Entries saved with older Vietnamese labels are shown in English.
+- Data is saved in `localStorage` and, optionally, synced to Google Drive `appDataFolder` after OAuth sign-in. The Google profile picture is used as the app logo and favicon.
 
 ## Run locally
 
@@ -37,13 +38,15 @@ npm run lint
 
 ## Data storage
 
-The app starts with an empty ledger. When Google Drive is not connected, transactions and budgets are stored in the browser's `localStorage` under:
+The app starts with an empty ledger. Transactions, budgets, gold and monthly repeats are stored in the browser's `localStorage` under:
 
 - `giay-bac-transactions-v1`
 - `money-tracker-budget-limits-v1`
-- `money-tracker-gold-v1` (gold purchases; the last fetched prices are cached in `money-tracker-gold-prices-v1`; local shop gold types and their prices in `money-tracker-gold-local-v1`)
+- `money-tracker-gold-v1`: gold purchases. The last fetched prices are cached in `money-tracker-gold-prices-v1`, local shop gold types in `money-tracker-gold-local-v1`, a year of daily price history (fetched once a day) in `money-tracker-gold-history-v1`, and daily PNJ and local price snapshots in `money-tracker-gold-snapshots-v1`.
+- `money-tracker-recurring-v1`: monthly repeat rules.
+- `money-tracker-profile-picture-v1`: the cached Google profile picture used as logo and favicon.
 
-Local browser data is not automatically shared across devices or browsers.
+Local browser data is not shared across devices unless Google Drive sync is connected. The Drive backup holds transactions, budgets, gold, local gold types, monthly repeats and price snapshots. When you connect, both sides are merged by id.
 
 ## Google Drive sync and privacy
 
@@ -83,11 +86,16 @@ Vite environment variables are compiled into the public frontend bundle. Do not 
 
 ## Project structure
 
-- `src/App.tsx` — dashboard, transaction state, forms, filters, budgets, and OAuth gate.
-- `src/gold.tsx` / `src/goldData.ts` — gold holdings section, live price fetching, and stored gold data.
-- `src/googleDrive.ts` — Google Identity Services, Drive access, backup, and session token handling.
-- `src/App.css` — paper-ledger visual system and responsive layout.
-- `src/index.css` — global styles and design tokens.
-- `public/logos/` — official app icons of each bank and e-wallet (128 px, from the App Store listing of each app).
-
-- `.github/workflows/deploy-pages.yml` — GitHub Pages build and deployment workflow.
+- `src/App.tsx`: app state, persistence, Drive sync, tabs and the OAuth gate.
+- `src/Overview.tsx`, `src/spending.tsx`, `src/gold.tsx`, `src/TransactionList.tsx`: the tab contents.
+- `src/TransactionModal.tsx`, `src/BudgetLimitsModal.tsx`, `src/RecurringModal.tsx`, `src/MonthPicker.tsx`, `src/QuickAdd.tsx`: forms and pickers.
+- `src/ledger.ts`: transaction types, storage, formatting, dates and totals.
+- `src/recurring.ts`, `src/budget.ts`, `src/quickParse.ts`: monthly repeat rules, budget pace, and the quick add parser.
+- `src/goldData.ts`, `src/goldPrices.ts`, `src/GoldValueChart.tsx`: stored gold data, live prices and history, and the value chart.
+- `src/accountData.ts`, `src/accounts.tsx`, `src/categoryIcons.ts`: account names, logos and the account picker, plus category icons.
+- `src/googleDrive.ts`: Google Identity Services, Drive access, backup, and session token handling.
+- `src/favicon.ts`, `src/BrandMark.tsx`: the profile picture as logo and favicon.
+- `src/App.css`, `src/index.css`: visual system, design tokens, responsive layout.
+- `public/manifest.webmanifest`, `public/sw.js`, `public/icons/`: PWA manifest, service worker and install icons.
+- `public/logos/`: official app icons of each bank and e-wallet (128 px, from the App Store listing of each app).
+- `.github/workflows/deploy-pages.yml`: GitHub Pages build and deployment workflow.
