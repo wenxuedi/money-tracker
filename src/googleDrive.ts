@@ -186,6 +186,8 @@ export const connectGoogleDrive = async (clientId: string, allowedEmail: string,
     backupFileId = await findBackupFile()
     let transactions: DriveTransaction[] = []
     let budgetLimits: DriveBudgetLimits = {}
+    let gold: unknown[] = []
+    let goldLocalProducts: unknown = null
     if (backupFileId) {
       const response = await driveFetch(`https://www.googleapis.com/drive/v3/files/${backupFileId}?alt=media`)
       const backup: unknown = await response.json()
@@ -195,6 +197,9 @@ export const connectGoogleDrive = async (clientId: string, allowedEmail: string,
       const candidate = (backup as { transactions: unknown[] }).transactions
       if (!candidate.every(isTransaction)) throw new Error('The Drive backup contains an invalid transaction.')
       transactions = candidate.filter((item) => !item.id.startsWith('seed-'))
+      const savedGold = (backup as { gold?: unknown }).gold
+      if (Array.isArray(savedGold)) gold = savedGold
+      goldLocalProducts = (backup as { goldLocalProducts?: unknown }).goldLocalProducts ?? null
       const savedLimits = (backup as { budgetLimits?: unknown }).budgetLimits
       if (savedLimits && typeof savedLimits === 'object' && !Array.isArray(savedLimits)) {
         budgetLimits = Object.fromEntries(Object.entries(savedLimits)
@@ -202,7 +207,7 @@ export const connectGoogleDrive = async (clientId: string, allowedEmail: string,
       }
     }
     const picture = identity.picture?.startsWith('https://') ? identity.picture : ''
-    return { email: identity.email!, name: identity.name?.trim() || 'Google Account', picture, transactions, budgetLimits }
+    return { email: identity.email!, name: identity.name?.trim() || 'Google Account', picture, transactions, budgetLimits, gold, goldLocalProducts }
   } catch (error) {
     window.google?.accounts.oauth2.revoke(accessToken)
     clearAccessToken()
@@ -211,7 +216,7 @@ export const connectGoogleDrive = async (clientId: string, allowedEmail: string,
   }
 }
 
-export const saveTransactionsToDrive = async (transactions: DriveTransaction[], budgetLimits: DriveBudgetLimits) => {
+export const saveTransactionsToDrive = async (transactions: DriveTransaction[], budgetLimits: DriveBudgetLimits, gold: unknown[], goldLocalProducts: unknown[]) => {
   if (!accessToken) throw new Error('You are not connected to Google Drive.')
   const backup = JSON.stringify({
     format: 'giay-bac-backup',
@@ -219,6 +224,8 @@ export const saveTransactionsToDrive = async (transactions: DriveTransaction[], 
     exportedAt: new Date().toISOString(),
     transactions,
     budgetLimits,
+    gold,
+    goldLocalProducts,
   })
 
   if (!backupFileId) {

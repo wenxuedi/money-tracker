@@ -956,7 +956,7 @@
 
 .transaction-row {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) 140px 160px 64px 170px 68px;
+  grid-template-columns: 38px minmax(0, 1fr) 140px 160px 170px 68px;
   align-items: center;
   gap: 16px;
   padding: 14px 0;
@@ -996,10 +996,57 @@
   text-overflow: ellipsis;
 }
 
-.transaction-main span,
-.transaction-date {
+.transaction-main span {
   color: var(--muted);
   font-size: 13px;
+}
+
+/* Day groups: "Today · Tue, Dec 8" with that day's spending and income. */
+.transaction-day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 0 10px;
+  font-size: 13px;
+}
+
+.transaction-day:first-child .transaction-day-head {
+  padding-top: 6px;
+}
+
+.transaction-day-head > span:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.transaction-day-head strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.transaction-day-date {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+}
+
+.transaction-day-total {
+  display: flex;
+  gap: 12px;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.transaction-day-total .income {
+  color: var(--accent);
 }
 
 .transaction-category,
@@ -1040,16 +1087,341 @@
   opacity: 1;
 }
 
-.inline-date {
-  display: none;
-}
-
 .show-more {
   align-self: flex-start;
 }
 
 .show-more .flip {
   transform: rotate(180deg);
+}
+
+/* ---------- Gold ---------- */
+.positive {
+  color: var(--positive);
+}
+
+.gold-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.gold-live-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.gold-status.ok .gold-live-dot {
+  background: var(--positive);
+  box-shadow: 0 0 0 3px rgb(46 125 91 / 0.15);
+}
+
+.gold-status.error .gold-live-dot {
+  background: var(--negative);
+}
+
+.gold-refresh {
+  width: 26px;
+  height: 26px;
+}
+
+.gold-refresh:disabled {
+  cursor: default;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.gold-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.gold-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px 18px;
+}
+
+.gold-summary > div + div {
+  border-left: 1px solid var(--line);
+}
+
+.gold-summary span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.gold-summary strong {
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.gold-summary strong small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.gold-summary strong.positive small,
+.gold-summary strong.negative small {
+  color: inherit;
+}
+
+.gold-list {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--line);
+}
+
+.gold-row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 150px 170px 190px 68px;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.gold-row:hover .transaction-actions {
+  opacity: 1;
+}
+
+.gold-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  color: #9a6b00;
+  background: #fbf1d6;
+}
+
+.gold-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.gold-main strong {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gold-main span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The two price cells are separate grid columns on desktop and one line on mobile. */
+.gold-prices {
+  display: contents;
+}
+
+.gold-price,
+.gold-profit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.gold-price span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.gold-price b,
+.gold-profit b {
+  font-weight: 600;
+}
+
+.gold-price small,
+.gold-profit small {
+  font-size: 12px;
+}
+
+.gold-profit {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.gold-footnote {
+  margin: -8px 0 0;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.gold-footnote.negative {
+  color: var(--negative-ink);
+}
+
+.gold-local-age {
+  color: var(--muted);
+}
+
+.gold-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.gold-offset {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.gold-offset .segmented button {
+  min-width: 38px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.gold-offset .input-suffix {
+  flex: 1;
+  min-width: 0;
+}
+
+.gold-quick {
+  display: flex;
+  gap: 6px;
+}
+
+.gold-quick button {
+  flex: 1;
+  min-height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  background: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.gold-quick button:hover {
+  background: var(--surface);
+}
+
+.gold-quick button.selected {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.gold-unit {
+  min-height: 44px;
+}
+
+@media (max-width: 1080px) {
+  .gold-row {
+    grid-template-columns: 38px minmax(0, 1fr) 130px 150px 170px 68px;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 820px) {
+  .gold-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gold-summary > div:nth-child(3) {
+    border-left: 0;
+  }
+
+  .gold-summary > div:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .gold-row {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+
+  .gold-icon {
+    grid-row: span 2;
+    align-self: start;
+  }
+
+  .gold-main {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .gold-profit {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .gold-prices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+  }
+
+  .gold-price {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 5px;
+    font-size: 13px;
+  }
+
+  /* Price change and local-price age go on their own line so they never run under the actions. */
+  .gold-price small {
+    flex-basis: 100%;
+  }
+
+  .gold-row .transaction-actions {
+    grid-column: 3;
+    grid-row: 2;
+    opacity: 1;
+  }
+}
+
+@media (max-width: 430px) {
+  .gold-summary > div {
+    padding: 14px;
+  }
+
+  .gold-summary strong {
+    font-size: 17px;
+  }
 }
 
 /* ---------- Toast ---------- */
@@ -1579,7 +1951,7 @@
   }
 
   .transaction-row {
-    grid-template-columns: 38px minmax(0, 1fr) 160px 64px 170px 68px;
+    grid-template-columns: 38px minmax(0, 1fr) 160px 170px 68px;
   }
 
   .transaction-category {
@@ -1594,14 +1966,6 @@
 
   .transaction-row {
     grid-template-columns: 38px minmax(0, 1fr) minmax(0, 150px) 160px 68px;
-  }
-
-  .transaction-date {
-    display: none;
-  }
-
-  .inline-date {
-    display: inline;
   }
 }
 
@@ -1870,5 +2234,16 @@
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+/* Narrow phones: "Today" / "Yesterday" / weekday is enough; the full date would crowd the day totals. */
+@media (max-width: 430px) {
+  .transaction-day-date {
+    display: none;
+  }
+
+  .transaction-day-total {
+    gap: 8px;
   }
 }

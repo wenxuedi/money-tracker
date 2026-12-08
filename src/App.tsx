@@ -32,6 +32,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { connectGoogleDrive, disconnectGoogleDrive, saveTransactionsToDrive } from './googleDrive'
+import { GoldSection } from './gold'
+import { GOLD_LOCAL_PRODUCTS_KEY, GOLD_STORAGE_KEY, isGoldHolding, mergeLocalGoldProducts, readGoldHoldings, readLocalGoldProducts, type GoldHolding, type LocalGoldProduct } from './goldData'
 import './App.css'
 
 type TransactionType = 'income' | 'expense'
@@ -449,14 +451,34 @@ const shortMoney = (amount: number) => {
   return `${Math.round(amount / 1_000)}k`
 }
 
-const formatDate = (value: string) => new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: '2-digit',
-}).format(new Date(`${value}T00:00:00`))
+/** YYYY-MM-DD in the device's time zone (toISOString would give the UTC date). */
+const localDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+
+/** Heading for a day in the transaction list: "Today", "Yesterday", a weekday within the last week, plus the date. */
+const dayHeading = (day: string, today: string) => {
+  const date = new Date(`${day}T12:00:00`)
+  const diff = Math.round((new Date(`${today}T12:00:00`).getTime() - date.getTime()) / 86400000)
+  const sameYear = day.slice(0, 4) === today.slice(0, 4)
+  const full = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) }).format(date)
+  const relative = diff === 0 ? 'Today'
+    : diff === 1 ? 'Yesterday'
+      : diff === -1 ? 'Tomorrow'
+        : diff > 1 && diff < 7 ? new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(date)
+          : ''
+  return { relative, full: relative && diff > 1 ? full.replace(/^\w+, /, '') : full }
+}
+
+// Gold from Drive and from this device, matched by id (this device wins).
+const mergeGold = (remote: unknown[], local: GoldHolding[]) => {
+  const merged = new Map([...remote.filter(isGoldHolding), ...local].map((item) => [item.id, item]))
+  return [...merged.values()]
+}
 
 function App() {
   const [transactions, setTransactions] = useState<Transaction[]>(readTransactions)
   const [budgetLimits, setBudgetLimits] = useState<Record<string, number>>(readBudgetLimits)
+  const [goldHoldings, setGoldHoldings] = useState<GoldHolding[]>(readGoldHoldings)
+  const [goldLocalProducts, setGoldLocalProducts] = useState<LocalGoldProduct[]>(readLocalGoldProducts)
   const [activeFilter, setActiveFilter] = useState<'all' | TransactionType>('all')
   const [query, setQuery] = useState('')
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -476,7 +498,7 @@ function App() {
   const [selectedMonth, setSelectedMonth] = useState(() => localMonth(currentDate))
   const [chartRange, setChartRange] = useState<'week' | 'month'>('week')
   const [showAllTransactions, setShowAllTransactions] = useState(false)
-  const today = currentDate.toISOString().slice(0, 10)
+  const today = localDay(currentDate)
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions))
@@ -487,11 +509,19 @@ function App() {
   }, [budgetLimits])
 
   useEffect(() => {
+    localStorage.setItem(GOLD_STORAGE_KEY, JSON.stringify(goldHoldings))
+  }, [goldHoldings])
+
+  useEffect(() => {
+    localStorage.setItem(GOLD_LOCAL_PRODUCTS_KEY, JSON.stringify(goldLocalProducts))
+  }, [goldLocalProducts])
+
+  useEffect(() => {
     if (!driveAccount) return
     let active = true
     const timer = window.setTimeout(() => {
       setDriveStatus('syncing')
-      saveTransactionsToDrive(transactions, budgetLimits)
+      saveTransactionsToDrive(transactions, budgetLimits, goldHoldings, goldLocalProducts)
         .then(() => {
           if (active) setDriveStatus('synced')
         })
@@ -505,7 +535,7 @@ function App() {
       active = false
       window.clearTimeout(timer)
     }
-  }, [budgetLimits, driveAccount, transactions])
+  }, [budgetLimits, driveAccount, goldHoldings, goldLocalProducts, transactions])
 
   const monthsWithData = useMemo(() => new Set(transactions.map((item) => item.date.slice(0, 7))), [transactions])
 
@@ -608,6 +638,20 @@ function App() {
     .filter((item) => `${item.note} ${item.category} ${item.incomeSource ?? ''} ${item.paymentAccount ?? ''}`.toLocaleLowerCase('en-US').includes(query.toLocaleLowerCase('en-US')))
     .sort((a, b) => b.date.localeCompare(a.date)), [monthTransactions, activeFilter, query])
 
+  const visibleTransactions = filteredTransactions.slice(0, showAllTransactions ? undefined : 7)
+  // Group the visible rows by day; totals cover every matching entry of that day, shown or not.
+  const transactionDays = visibleTransactions.reduce<{ day: string; items: Transaction[] }[]>((days, transaction) => {
+    const last = days[days.length - 1]
+    if (last?.day === transaction.date) last.items.push(transaction)
+    else days.push({ day: transaction.date, items: [transaction] })
+    return days
+  }, [])
+  const dayTotals = filteredTransactions.reduce((totalsByDay, transaction) => {
+    const total = totalsByDay.get(transaction.date) ?? { income: 0, expense: 0 }
+    total[transaction.type] += transaction.amount
+    return totalsByDay.set(transaction.date, total)
+  }, new Map<string, { income: number; expense: number }>())
+
   const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date(`${selectedMonth}-01T12:00:00`))
   const monthShortLabel = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' }).format(new Date(`${selectedMonth}-01T12:00:00`))
 
@@ -675,6 +719,8 @@ function App() {
       const merged = new Map([...remote.transactions, ...transactions].map((item) => [item.id, item]))
       setTransactions([...merged.values()])
       if (Object.keys(budgetLimits).length === 0) setBudgetLimits(remote.budgetLimits)
+      setGoldHoldings((current) => mergeGold(remote.gold, current))
+      setGoldLocalProducts((current) => mergeLocalGoldProducts(remote.goldLocalProducts, current))
       setDriveAccount(remote.email)
       setDriveName(remote.name)
       setDrivePicture(remote.picture)
@@ -697,6 +743,8 @@ function App() {
           return [...merged.values()]
         })
         setBudgetLimits((current) => Object.keys(current).length ? current : remote.budgetLimits)
+        setGoldHoldings((current) => mergeGold(remote.gold, current))
+        setGoldLocalProducts((current) => mergeLocalGoldProducts(remote.goldLocalProducts, current))
         setDriveAccount(remote.email)
         setDriveName(remote.name)
         setDrivePicture(remote.picture)
@@ -816,6 +864,8 @@ function App() {
           ) : <div className="empty-state"><Wallet size={18} /><strong>No accounts yet</strong><span>Add a transaction to see each account's balance here.</span></div>}
         </section>
 
+        <GoldSection holdings={goldHoldings} onChange={setGoldHoldings} localProducts={goldLocalProducts} onLocalProductsChange={setGoldLocalProducts} today={today} />
+
         <section className="insights">
           <article className="section chart-section" aria-labelledby="chart-title">
             <div className="section-heading">
@@ -870,21 +920,35 @@ function App() {
             </div>
           </div>
           <div className="transaction-list">
-            {filteredTransactions.slice(0, showAllTransactions ? undefined : 7).map((transaction) => {
+            {transactionDays.map(({ day, items }) => {
+              const heading = dayHeading(day, today)
+              const total = dayTotals.get(day) ?? { income: 0, expense: 0 }
+              return (
+                <div className="transaction-day" key={day}>
+                  <div className="transaction-day-head">
+                    <span>{heading.relative && <strong>{heading.relative}</strong>}{heading.relative ? <span className="transaction-day-date">{heading.full}</span> : <strong>{heading.full}</strong>}</span>
+                    <span className="transaction-day-total">
+                      {total.expense > 0 && <span>−{money(total.expense)}</span>}
+                      {total.income > 0 && <span className="income">+{money(total.income)}</span>}
+                    </span>
+                  </div>
+            {items.map((transaction) => {
               const Icon = transaction.type === 'income' ? ArrowDown : CATEGORY_ICONS[toEnglish(transaction.category)] ?? MoreHorizontal
               const account = toEnglish(transaction.paymentAccount ?? 'Cash')
               return (
                 <div className="transaction-row" key={transaction.id}>
                   <div className={`transaction-icon ${transaction.type}`}><Icon size={16} /></div>
-                  <div className="transaction-main"><strong>{toEnglish(transaction.note)}</strong><span>{transactionSubtitle(transaction)}<span className="inline-date"> · {formatDate(transaction.date)}</span></span></div>
+                  <div className="transaction-main"><strong>{toEnglish(transaction.note)}</strong><span>{transactionSubtitle(transaction)}</span></div>
                   <span className="transaction-category">{toEnglish(transaction.category)}</span>
                   <span className="transaction-account"><AccountLogo name={account} size="small" /><span className="account-text">{accountLabel(account)}</span></span>
-                  <span className="transaction-date">{formatDate(transaction.date)}</span>
                   <span className={`transaction-amount ${transaction.type}`}>{transaction.type === 'income' ? '+' : '−'}{money(transaction.amount)}</span>
                   <div className="transaction-actions">
                     <button className="icon-button" onClick={() => editTransaction(transaction)} aria-label={`Edit ${transaction.note}`} title="Edit transaction"><Pencil size={14} /></button>
                     <button className="icon-button danger" onClick={() => deleteTransaction(transaction)} aria-label={`Delete ${transaction.note}`} title="Delete transaction"><Trash2 size={14} /></button>
                   </div>
+                </div>
+              )
+            })}
                 </div>
               )
             })}

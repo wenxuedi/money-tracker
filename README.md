@@ -13,6 +13,7 @@ Live demo: https://wenxuedi.github.io/money-tracker/
 - Choose a month directly from the calendar picker.
 - View spending by day or week with responsive charts.
 - Set monthly category budgets and track remaining or exceeded amounts.
+- Record gold purchases (type, quantity in chỉ or lượng, price paid) and compare them with live buy-back prices from vang.today and PNJ, refreshed every 5 minutes. Gold from local shops (e.g. vàng nhẫn địa phương, or a named shop and type such as "Nguyễn Đầy Chín · Vàng nữ trang 99") has no public price feed, so each local type either follows a similar live price plus a fixed difference per chỉ (e.g. PNJ 99% jewelry − 100,000), updating automatically, or uses a price you enter by hand, with a reminder when that price is more than 3 days old.
 - Format VND amounts with comma thousand separators (e.g. ₫1,250,000).
 - Preserve legacy income categories and source information, and display entries saved with older Vietnamese labels in English.
 - Save data locally in `localStorage`.
@@ -40,6 +41,7 @@ The app starts with an empty ledger. When Google Drive is not connected, transac
 
 - `giay-bac-transactions-v1`
 - `money-tracker-budget-limits-v1`
+- `money-tracker-gold-v1` (gold purchases; the last fetched prices are cached in `money-tracker-gold-prices-v1`; local shop gold types and their prices in `money-tracker-gold-local-v1`)
 
 Local browser data is not automatically shared across devices or browsers.
 
@@ -82,6 +84,7 @@ Vite environment variables are compiled into the public frontend bundle. Do not 
 ## Project structure
 
 - `src/App.tsx` — dashboard, transaction state, forms, filters, budgets, and OAuth gate.
+- `src/gold.tsx` / `src/goldData.ts` — gold holdings section, live price fetching, and stored gold data.
 - `src/googleDrive.ts` — Google Identity Services, Drive access, backup, and session token handling.
 - `src/App.css` — paper-ledger visual system and responsive layout.
 - `src/index.css` — global styles and design tokens.
