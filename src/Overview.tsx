@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowUpRight, Check, ChevronRight, FileText, Plus, Repeat, Wallet } from 'lucide-react'
+import { AlertTriangle, ArrowUpRight, Check, ChevronRight, FileText, Plus, Repeat, SlidersHorizontal, Wallet } from 'lucide-react'
 import { AccountLogo } from './accounts'
 import { accountKind, accountLabel } from './accountData'
 import type { BudgetItem } from './budget'
@@ -29,6 +29,7 @@ export function Overview(props: {
   onQuickAdd: (transaction: Transaction) => void
   onOpenDraft: (draft: TransactionDraft) => void
   onAddMoney: () => void
+  onAdjust: (account: string) => void
   onPostRule: (rule: RecurringRule) => void
   onSkipRule: (rule: RecurringRule) => void
   onManageRecurring: () => void
@@ -100,13 +101,19 @@ export function Overview(props: {
       <section className="section" aria-labelledby="accounts-title">
         <div className="section-heading">
           <div><h2 id="accounts-title">Accounts</h2><p>Remaining balance in each bank, wallet and cash</p></div>
-          <button className="link-button" onClick={props.onAddMoney}><Plus size={14} strokeWidth={2.6} />Add money</button>
+          <div className="section-actions">
+            <button className="link-button" onClick={() => props.onAdjust(accounts[0]?.name ?? 'Cash')}><SlidersHorizontal size={14} />Adjust balance</button>
+            <button className="link-button" onClick={props.onAddMoney}><Plus size={14} strokeWidth={2.6} />Add money</button>
+          </div>
         </div>
         {accounts.length || gold ? (
           <div className="account-grid">
             {accounts.map((account) => (
               <article className="account-tile" key={account.name}>
-                <div className="account-tile-head"><AccountLogo name={account.name} /><div><strong>{accountLabel(account.name)}</strong><span>{accountKind(account.name)}</span></div></div>
+                <div className="account-tile-head">
+                  <AccountLogo name={account.name} /><div><strong>{accountLabel(account.name)}</strong><span>{accountKind(account.name)}</span></div>
+                  <button className="icon-button account-adjust" onClick={() => props.onAdjust(account.name)} aria-label={`Adjust ${accountLabel(account.name)} balance`} title="Adjust balance"><SlidersHorizontal size={14} /></button>
+                </div>
                 <div className={`account-amount ${account.balance < 0 ? 'negative' : ''}`}>{account.balance < 0 ? '−' : ''}{formatNumber(Math.abs(account.balance))} <small>VND</small></div>
               </article>
             ))}

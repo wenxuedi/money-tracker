@@ -26,6 +26,9 @@ export const BUDGET_STORAGE_KEY = 'money-tracker-budget-limits-v1'
 /** Pseudo-account that gold purchases move money into; gold is valued from live prices instead. */
 export const GOLD_ACCOUNT = 'Gold'
 export const TRANSFER_CATEGORY = 'Transfer'
+/** Corrects an account to its real balance; moves the balance but is not income or spending. */
+export const ADJUSTMENT_CATEGORY = 'Balance adjustment'
+export const isAdjustment = (transaction: Transaction) => transaction.type !== 'transfer' && transaction.category === ADJUSTMENT_CATEGORY
 
 export const CATEGORIES: Record<'income' | 'expense', string[]> = {
   income: ['Income', 'Refund', 'Sales', 'Other'],
@@ -182,9 +185,9 @@ export const getEditorCategory = (transaction: Partial<Transaction> | null, type
 
 export type DayTotals = Map<string, { income: number; expense: number }>
 
-/** Income and spending only; transfers move money between your own accounts. */
+/** Income and spending only; transfers and balance adjustments are not either. */
 export const totalsOf = (list: Transaction[]) => list.reduce((sum, item) => {
-  if (item.type !== 'transfer') sum[item.type] += item.amount
+  if (item.type !== 'transfer' && !isAdjustment(item)) sum[item.type] += item.amount
   return sum
 }, { income: 0, expense: 0 })
 
@@ -196,7 +199,7 @@ export const groupByDay = (list: Transaction[]) => list.reduce<{ day: string; it
 }, [])
 
 export const totalsByDay = (list: Transaction[]): DayTotals => list.reduce((totals, transaction) => {
-  if (transaction.type === 'transfer') return totals
+  if (transaction.type === 'transfer' || isAdjustment(transaction)) return totals
   const total = totals.get(transaction.date) ?? { income: 0, expense: 0 }
   total[transaction.type] += transaction.amount
   return totals.set(transaction.date, total)

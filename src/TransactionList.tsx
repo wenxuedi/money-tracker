@@ -1,8 +1,8 @@
-import { ArrowDown, ArrowLeftRight, Coins, MoreHorizontal, Pencil, Repeat, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowLeftRight, Coins, MoreHorizontal, Pencil, Repeat, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { AccountLogo } from './accounts'
 import { accountLabel } from './accountData'
 import { CATEGORY_ICONS } from './categoryIcons'
-import { dayHeading, GOLD_ACCOUNT, getIncomeSource, groupByDay, money, toEnglish, type DayTotals, type Transaction } from './ledger'
+import { dayHeading, GOLD_ACCOUNT, getIncomeSource, isAdjustment, groupByDay, money, toEnglish, type DayTotals, type Transaction } from './ledger'
 
 // Older entries had their note auto-filled with a Vietnamese category or source ("Khác", "Ăn uống"),
 // so show it in English, and don't repeat the title underneath it.
@@ -11,11 +11,13 @@ const subtitle = (transaction: Transaction) => {
     const from = accountLabel(toEnglish(transaction.paymentAccount ?? 'Cash'))
     return transaction.toAccount === GOLD_ACCOUNT ? `Gold purchase · from ${from}` : `${from} → ${accountLabel(toEnglish(transaction.toAccount ?? 'Cash'))}`
   }
+  if (isAdjustment(transaction)) return 'Not counted as income or spending'
   const detail = transaction.type === 'income' ? getIncomeSource(transaction) : 'Expense'
   return detail === toEnglish(transaction.note) ? (transaction.type === 'income' ? 'Income' : 'Expense') : detail
 }
 
 const iconFor = (transaction: Transaction) => {
+  if (isAdjustment(transaction)) return SlidersHorizontal
   if (transaction.type === 'income') return ArrowDown
   if (transaction.type === 'transfer') return transaction.toAccount === GOLD_ACCOUNT ? Coins : ArrowLeftRight
   return CATEGORY_ICONS[toEnglish(transaction.category)] ?? MoreHorizontal

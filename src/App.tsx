@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Cloud, Coins, FileText, LayoutDashboard, LogOut, Menu, Plus, Receipt, Repeat, Search, Target, Wallet, X, type LucideIcon } from 'lucide-react'
+import { accountLabel } from './accountData'
+import { AdjustBalanceModal } from './AdjustBalanceModal'
 import { BrandMark } from './BrandMark'
 import { budgetItems } from './budget'
 import { BudgetLimitsModal } from './BudgetLimitsModal'
@@ -10,8 +12,8 @@ import { GOLD_LOCAL_PRODUCTS_KEY, GOLD_STORAGE_KEY, isGoldHolding, mergeLocalGol
 import { mergeSnapshots, readSnapshots, useGoldPrices, useGoldValuation } from './goldPrices'
 import { connectGoogleDrive, disconnectGoogleDrive, saveBackupToDrive } from './googleDrive'
 import {
-  accountBalancesOf, addMonths, BUDGET_CATEGORIES, BUDGET_STORAGE_KEY, CATEGORIES, GOLD_ACCOUNT, INCOME_SOURCES, localDay, localMonth,
-  mergeById, monthYearLabel, newestFirst, readBudgetLimits, readTransactions, STORAGE_KEY, toEnglish, totalsByDay, totalsOf,
+  accountBalancesOf, addMonths, ADJUSTMENT_CATEGORY, BUDGET_CATEGORIES, BUDGET_STORAGE_KEY, CATEGORIES, formatNumber, GOLD_ACCOUNT, INCOME_SOURCES, localDay, localMonth,
+  isAdjustment, mergeById, monthYearLabel, newestFirst, readBudgetLimits, readTransactions, STORAGE_KEY, toEnglish, totalsByDay, totalsOf,
   TRANSFER_CATEGORY, type Transaction, type TransactionType,
 } from './ledger'
 import { MonthPicker } from './MonthPicker'
@@ -62,6 +64,7 @@ function App() {
   const [activeFilter, setActiveFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
   const [modal, setModal] = useState<{ initial: TransactionDraft; isEdit: boolean } | null>(null)
+  const [adjusting, setAdjusting] = useState<{ account: string; editingId?: string } | null>(null)
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false)
   const [isRecurringOpen, setIsRecurringOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
@@ -145,7 +148,7 @@ function App() {
     : null
 
   const expenses = useMemo(() => transactions
-    .filter((item) => item.type === 'expense')
+    .filter((item) => item.type === 'expense' && !isAdjustment(item))
     .map((item) => ({ id: item.id, date: item.date, category: toEnglish(item.category), amount: item.amount, note: toEnglish(item.note), account: toEnglish(item.paymentAccount ?? 'Cash').replace(/\s*\([^)]*\)$/, '') })), [transactions])
 
   const sixMonths = useMemo(() => Array.from({ length: 6 }, (_, index) => {
@@ -156,7 +159,7 @@ function App() {
   // Built-in categories, then your own: named budget limits and any name you've typed on an expense.
   const expenseCategories = useMemo(() => {
     const custom = new Set(Object.keys(budgetLimits))
-    transactions.forEach((item) => { if (item.type === 'expense') custom.add(toEnglish(item.category)) })
+    transactions.forEach((item) => { if (item.type === 'expense' && !isAdjustment(item)) custom.add(toEnglish(item.category)) })
     CATEGORIES.expense.forEach((category) => custom.delete(category))
     return [...BUDGET_CATEGORIES, ...[...custom].sort((a, b) => a.localeCompare(b)), 'Other']
   }, [budgetLimits, transactions])
@@ -166,7 +169,7 @@ function App() {
     const categories = new Set<string>(CATEGORIES.income)
     const sources = new Set<string>(INCOME_SOURCES)
     transactions.forEach((item) => {
-      if (item.type !== 'income') return
+      if (item.type !== 'income' || isAdjustment(item)) return
       // Old entries stored the source as their category ("Lương"); those aren't categories of their own.
       if (!INCOME_SOURCES.includes(toEnglish(item.category))) categories.add(toEnglish(item.category))
       if (item.incomeSource) sources.add(toEnglish(item.incomeSource))
@@ -209,6 +212,10 @@ function App() {
       window.location.hash = 'gold'
       return
     }
+    if (isAdjustment(transaction)) {
+      setAdjusting({ account: toEnglish(transaction.paymentAccount ?? 'Cash'), editingId: transaction.id })
+      return
+    }
     setModal({ initial: transaction, isEdit: true })
   }
   const closeModal = useCallback(() => setModal(null), [])
@@ -225,6 +232,24 @@ function App() {
       ? current.map((item) => item.id === entry.id ? entry : item)
       : [entry, ...current])
     setModal(null)
+  }
+
+  /** Balance an account would show without the adjustment being edited. */
+  const balanceWithout = (account: string) => accountBalancesOf(transactions.filter((item) => item.id !== adjusting?.editingId)).get(account) ?? 0
+
+  const saveAdjustment = (account: string, difference: number, date: string) => {
+    const entry: Transaction = {
+      id: adjusting?.editingId ?? crypto.randomUUID(),
+      type: difference > 0 ? 'income' : 'expense',
+      category: ADJUSTMENT_CATEGORY,
+      amount: Math.abs(difference),
+      date,
+      note: ADJUSTMENT_CATEGORY,
+      paymentAccount: account,
+    }
+    setTransactions((current) => [entry, ...current.filter((item) => item.id !== entry.id)])
+    setAdjusting(null)
+    setDataNotice(`${accountLabel(account)} balance updated (${difference > 0 ? '+' : '−'}${formatNumber(Math.abs(difference))} VND).`)
   }
 
   const quickAdd = (transaction: Transaction) => {
@@ -422,6 +447,7 @@ function App() {
             onQuickAdd={quickAdd}
             onOpenDraft={openDraft}
             onAddMoney={() => openNew('income')}
+            onAdjust={(account) => setAdjusting({ account })}
             onPostRule={postRule}
             onSkipRule={skipRule}
             onManageRecurring={() => setIsRecurringOpen(true)}
@@ -489,6 +515,7 @@ function App() {
 
       {dataNotice && <div className="toast" role="status" aria-live="polite">{dataNotice}<button className="icon-button" onClick={() => setDataNotice('')} aria-label="Close notification"><X size={15} /></button></div>}
 
+      {adjusting && <AdjustBalanceModal account={adjusting.account} today={today} balanceOf={balanceWithout} onSave={saveAdjustment} onClose={() => setAdjusting(null)} />}
       {isBudgetModalOpen && <BudgetLimitsModal limits={budgetLimits} onSave={saveBudgetSettings} onClose={() => setIsBudgetModalOpen(false)} />}
       {isRecurringOpen && <RecurringModal rules={recurringRules} onSave={saveRecurring} onClose={() => setIsRecurringOpen(false)} />}
       {modal && (

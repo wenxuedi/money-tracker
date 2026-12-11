@@ -3539,3 +3539,56 @@ a.account-tile-link:hover {
   font-size: 13px;
   font-weight: 600;
 }
+
+/* ---------- Balance adjustment ---------- */
+.section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.account-adjust {
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+
+.account-tile:hover .account-adjust,
+.account-adjust:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .account-adjust {
+    opacity: 1;
+  }
+}
+
+.adjust-summary {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.adjust-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.adjust-summary dt {
+  color: var(--muted);
+}
+
+.adjust-summary dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
