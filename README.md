@@ -12,6 +12,7 @@ The app is split into four tabs (Overview, Transactions, Spending, Gold). On pho
 
 - **Overview**: net worth (account balances plus the current value of your gold), the month's income, expenses and savings, a "Needs attention" list of monthly entries that are due and budgets running ahead of the month, balances for each account, and recent transactions.
 - **Quick add**: type one line such as `cafe 35k momo`, `lương 15tr vcb`, `grab 50k hôm qua` or `rút 2tr vcb`. The app reads the amount, category, account, date and type, shows a preview, and saves on Enter. "Edit details" opens the full form instead. A line that starts with an account and an amount is money coming in: `momo 40k` adds 40,000 to MoMo, and `vcb 200k tiền lời` adds 200,000 to Vietcombank with "Tiền lời" as its category and source. With nothing after the amount, both are Other.
+- **Adjust balance**: when an account in the app no longer matches the real one, open the slider button on its card (or "Adjust balance" above the accounts) and enter the balance you actually have. The difference is saved as a "Balance adjustment" entry. It changes the account's balance but is not counted as income, spending or budget use. Editing that entry opens the same form and recalculates the difference.
 - **Categories**: type any category name, or pick one you have used before. A new name is kept for later and can get a budget limit.
 - **Transactions**: add, edit, search and filter income, expenses and transfers, grouped by day. A transfer moves money between two accounts, such as withdrawing cash or topping up MoMo, and is not counted as income or spending.
 - **Monthly repeats**: mark any entry "Repeat every month" to create a rule (rent, internet, salary). Each rule either adds itself automatically on its day or waits on the Overview for you to add or skip it.
@@ -81,7 +82,7 @@ Configure these repository variables under **Settings → Secrets and variables 
 
 The workflow will fail rather than publish an unrestricted dashboard if either variable is missing.
 
-In **Settings → Pages**, configure Pages to use **GitHub Actions** as the build source.
+In **Settings → Pages**, configure Pages to use **GitHub Actions** as the build source. On a free GitHub plan, Pages only serves public repositories; a private repository needs GitHub Pro or higher.
 
 Vite environment variables are compiled into the public frontend bundle. Do not add OAuth client secrets or access tokens to repository variables or source files.
 
@@ -89,7 +90,7 @@ Vite environment variables are compiled into the public frontend bundle. Do not 
 
 - `src/App.tsx`: app state, persistence, Drive sync, tabs and the OAuth gate.
 - `src/Overview.tsx`, `src/spending.tsx`, `src/gold.tsx`, `src/TransactionList.tsx`: the tab contents.
-- `src/TransactionModal.tsx`, `src/BudgetLimitsModal.tsx`, `src/RecurringModal.tsx`, `src/MonthPicker.tsx`, `src/QuickAdd.tsx`: forms and pickers.
+- `src/TransactionModal.tsx`, `src/AdjustBalanceModal.tsx`, `src/BudgetLimitsModal.tsx`, `src/RecurringModal.tsx`, `src/MonthPicker.tsx`, `src/QuickAdd.tsx`: forms and pickers.
 - `src/ledger.ts`: transaction types, storage, formatting, dates and totals.
 - `src/recurring.ts`, `src/budget.ts`, `src/quickParse.ts`: monthly repeat rules, budget pace, and the quick add parser.
 - `src/goldData.ts`, `src/goldPrices.ts`, `src/GoldValueChart.tsx`: stored gold data, live prices and history, and the value chart.
